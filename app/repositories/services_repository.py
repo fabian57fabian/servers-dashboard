@@ -1,4 +1,5 @@
 import asyncio
+from uuid import uuid4
 
 from motor.motor_asyncio import AsyncIOMotorClient
 
@@ -23,6 +24,17 @@ class ServicesRepository:
             "description": doc.get("description", ""),
             "link": doc.get("link", ""),
         }
+
+    @staticmethod
+    def _normalize_service_type(service_type):
+        normalized_type = (service_type or "").strip().lower()
+        if normalized_type not in {"http", "tcp"}:
+            raise ValueError("Service type must be either 'http' or 'tcp'")
+        return normalized_type
+
+    @staticmethod
+    def _normalize_text(value):
+        return (value or "").strip()
 
     async def wait_for_ready(self, timeout_seconds=30):
         loop = asyncio.get_running_loop()
@@ -55,11 +67,37 @@ class ServicesRepository:
         doc = await self.collection.find_one({"id": service_id})
         return self._clean_service(doc) if doc else None
 
+    async def create_service(self, name, service_type, address, description="", link=""):
+        normalized_name = self._normalize_text(name)
+        normalized_address = self._normalize_text(address)
+        normalized_description = self._normalize_text(description)
+        normalized_link = self._normalize_text(link)
+        normalized_type = self._normalize_service_type(service_type)
+
+        if not normalized_name:
+            raise ValueError("Service name is required")
+        if not normalized_address:
+            raise ValueError("Service address is required")
+
+        doc = {
+            "id": uuid4().hex,
+            "name": normalized_name,
+            "type": normalized_type,
+            "address": normalized_address,
+            "description": normalized_description,
+            "link": normalized_link,
+        }
+        await self.collection.insert_one(doc)
+        return self._clean_service(doc)
+
     async def update_service_description(self, service_id, description):
         return await self.collection.update_one(
             {"id": service_id},
             {"$set": {"description": description}},
         )
+
+    async def delete_service(self, service_id):
+        return await self.collection.delete_one({"id": service_id})
 
     def close(self):
         self.client.close()

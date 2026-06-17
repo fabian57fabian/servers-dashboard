@@ -3,6 +3,7 @@ import os
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler as default_http_exception_handler
 from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -16,6 +17,7 @@ from state import set_services_repository, set_users_repository
 
 app = FastAPI(title="Service Dashboard")
 templates = Jinja2Templates(directory="templates")
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 MONGODB_URI = os.getenv("MONGODB_URI", None)
 MONGODB_DB = os.getenv("MONGODB_DB", None)
