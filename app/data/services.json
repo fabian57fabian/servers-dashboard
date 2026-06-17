@@ -1,0 +1,18 @@
+[
+    {
+        "id": "1",
+        "name": "Main Website",
+        "type": "http",
+        "address": "https://example.com",
+        "description": "This is the **main website** serving the frontend.",
+        "link": "https://example.com"
+    },
+    {
+        "id": "2",
+        "name": "PostgreSQL Database",
+        "type": "tcp",
+        "address": "127.0.0.1:5432",
+        "description": "Main DB for user records.\n\n*   Port: 5432\n*   Env: Production",
+        "link": ""
+    }
+]

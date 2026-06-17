@@ -1,0 +1,27 @@
+services:
+  fab-dashboard:
+    build: .
+    container_name: fab_dashboard
+    depends_on:
+      - mongo
+    environment:
+      MONGODB_URI: mongodb://${MONGODB_USERNAME}:${MONGODB_PASSWORD}@mongo:27017
+      MONGODB_DB: ${MONGODB_DB}
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:8.2.3
+    container_name: fab_dashboard_mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "${MONGO_HOST_PORT}:27017"
+
+volumes:
+  mongo_data:
