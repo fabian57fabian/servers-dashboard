@@ -12,7 +12,7 @@ services:
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-admin123}
       INITIAL_ADMIN_ROLE: admin
     ports:
-      - "8000:8000"
+      - "9008:8000"
     restart: unless-stopped
 
   mongo:
