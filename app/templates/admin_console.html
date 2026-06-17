@@ -1,267 +1,153 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Console - Service Dashboard</title>
-    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-    <style>
-        :root {
-            --bg-color: #f0f4f8;
-            --card-bg: #ffffff;
-            --text-main: #1f2937;
-            --text-muted: #4b5563;
-            --gemini-gradient: linear-gradient(135deg, #1a73e8, #8e24aa);
-            --border-color: #e5e7eb;
-            --danger: #dc2626;
-        }
+{% extends "base.html" %}
 
-        body {
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            margin: 0;
-            padding: 2rem 1rem;
-            display: flex;
-            justify-content: center;
-        }
+{% block title %}Admin Console - Service Dashboard{% endblock %}
 
-        .container {
-            max-width: 1100px;
-            width: 100%;
-        }
-
-        .panel {
-            background: var(--card-bg);
-            border-radius: 24px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-            padding: 1.5rem;
-            margin-bottom: 1.5rem;
-        }
-
-        h1, h2 {
-            margin-top: 0;
-        }
-
-        .topbar {
-            display: flex;
-            justify-content: space-between;
-            gap: 1rem;
-            flex-wrap: wrap;
-            align-items: center;
-        }
-
-        .muted {
-            color: var(--text-muted);
-        }
-
-        .error {
-            margin-bottom: 1rem;
-            padding: 0.9rem 1rem;
-            border-radius: 12px;
-            background: rgba(220, 38, 38, 0.08);
-            color: var(--danger);
-            font-weight: 500;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: 1.2fr 1fr;
-            gap: 1.5rem;
-        }
-
-        .stack {
-            display: grid;
-            gap: 1.5rem;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 0.4rem;
-            font-weight: 600;
-        }
-
-        input, select, textarea {
-            width: 100%;
-            box-sizing: border-box;
-            border: 1px solid var(--border-color);
-            border-radius: 14px;
-            padding: 0.9rem 1rem;
-            font-size: 1rem;
-            margin-bottom: 1rem;
-        }
-
-        textarea {
-            min-height: 120px;
-            resize: vertical;
-        }
-
-        button, .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border: none;
-            border-radius: 12px;
-            padding: 0.75rem 1rem;
-            font-size: 0.95rem;
-            font-weight: 600;
-            text-decoration: none;
-            cursor: pointer;
-        }
-
-        .btn-primary {
-            background: var(--gemini-gradient);
-            color: white;
-        }
-
-        .btn-secondary {
-            background: #f3f4f6;
-            color: var(--text-main);
-            border: 1px solid var(--border-color);
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        th, td {
-            text-align: left;
-            padding: 0.85rem 0.75rem;
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        th {
-            color: var(--text-muted);
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-        }
-
-        .role-badge {
-            display: inline-flex;
-            align-items: center;
-            padding: 0.25rem 0.6rem;
-            border-radius: 999px;
-            background: rgba(26, 115, 232, 0.1);
-            color: #1a73e8;
-            font-size: 0.8rem;
-            font-weight: 700;
-        }
-
-        .danger-btn {
-            background: rgba(220, 38, 38, 0.1);
-            color: var(--danger);
-            border: 1px solid rgba(220, 38, 38, 0.2);
-        }
-
-        .service-meta {
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-
-        @media (max-width: 900px) {
-            .grid { grid-template-columns: 1fr; }
-        }
-    </style>
-</head>
-<body>
-<div class="container">
-    <div class="panel topbar">
-        <div>
-            <h1>Admin Console</h1>
-            <div class="muted">Signed in as <strong>{{ current_user.username }}</strong></div>
-        </div>
-        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-            <a href="/" class="btn btn-secondary">Dashboard</a>
-            <form method="post" action="/logout" style="margin:0;">
-                <button type="submit" class="btn btn-secondary">Logout</button>
-            </form>
-        </div>
+{% block body %}
+<header class="page-header hero-card">
+    <div class="brand">
+        <p class="eyebrow">Admin Console</p>
+        <h1 class="title title-gradient" style="font-size: clamp(2rem, 4vw, 3rem);">Manage users and services</h1>
+        <p class="subtitle">Signed in as <strong>{{ current_user.username }}</strong>. Create accounts, add services, and remove obsolete entries from one place.</p>
     </div>
+    <div class="header-actions">
+        <a href="/" class="btn btn-secondary">Dashboard</a>
+        <form method="post" action="/logout" style="margin:0; display:flex;">
+            <button type="submit" class="btn btn-secondary">Logout</button>
+        </form>
+    </div>
+</header>
 
-    {% if error %}
-    <div class="error panel" style="margin-top:0;">{{ error }}</div>
-    {% endif %}
+{% if error %}
+<div class="error" style="margin-bottom: 1rem;">{{ error }}</div>
+{% endif %}
 
-    <div class="stack">
-        <div class="grid">
-            <div class="panel">
-                <h2>Create user</h2>
-                <p class="muted">Admins can create regular users or additional admins here.</p>
+<section class="grid two-col" style="margin-bottom: 1rem;">
+    <article class="panel">
+        <p class="eyebrow">Access control</p>
+        <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Create user</h2>
+        <p class="subtitle" style="margin-bottom: 1rem;">Add regular users or additional admins. Username uniqueness is enforced by the repository.</p>
 
-                <form method="post" action="/admin/users">
-                    <label for="username">Username</label>
-                    <input type="text" name="username" id="username" required>
-
-                    <label for="password">Password</label>
-                    <input type="password" name="password" id="password" required>
-
-                    <label for="role">Role</label>
-                    <select name="role" id="role">
-                        <option value="user">user</option>
-                        <option value="admin">admin</option>
-                    </select>
-
-                    <button type="submit" class="btn btn-primary">Create user</button>
-                </form>
+        <form method="post" action="/admin/users">
+            <div class="field">
+                <label for="username">Username</label>
+                <input type="text" name="username" id="username" required>
             </div>
 
-            <div class="panel">
-                <h2>Create service</h2>
-                <p class="muted">Admins can add new services to the dashboard here.</p>
-
-                <form method="post" action="/admin/services">
-                    <label for="service-name">Name</label>
-                    <input type="text" name="name" id="service-name" required>
-
-                    <label for="service-type">Type</label>
-                    <select name="type" id="service-type">
-                        <option value="http">http</option>
-                        <option value="tcp">tcp</option>
-                    </select>
-
-                    <label for="service-address">Address</label>
-                    <input type="text" name="address" id="service-address" placeholder="https://example.com or 127.0.0.1:5432" required>
-
-                    <label for="service-description">Description</label>
-                    <textarea name="description" id="service-description" placeholder="Markdown supported"></textarea>
-
-                    <label for="service-link">Link</label>
-                    <input type="url" name="link" id="service-link" placeholder="https://example.com">
-
-                    <button type="submit" class="btn btn-primary">Create service</button>
-                </form>
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" name="password" id="password" required>
             </div>
+
+            <div class="field">
+                <label for="role">Role</label>
+                <select name="role" id="role">
+                    <option value="user">user</option>
+                    <option value="admin">admin</option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Create user</button>
+        </form>
+    </article>
+
+    <article class="panel">
+        <p class="eyebrow">Inventory</p>
+        <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Create service</h2>
+        <p class="subtitle" style="margin-bottom: 1rem;">Add HTTP or TCP services with Markdown descriptions and optional links.</p>
+
+        <form method="post" action="/admin/services">
+            <div class="field">
+                <label for="service-name">Name</label>
+                <input type="text" name="name" id="service-name" required>
+            </div>
+
+            <div class="field">
+                <label for="service-type">Type</label>
+                <select name="type" id="service-type">
+                    <option value="http">http</option>
+                    <option value="tcp">tcp</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="service-address">Address</label>
+                <input type="text" name="address" id="service-address" placeholder="https://example.com or 127.0.0.1:5432" required>
+            </div>
+
+            <div class="field">
+                <label for="service-description">Description</label>
+                <textarea name="description" id="service-description" placeholder="Markdown supported"></textarea>
+            </div>
+
+            <div class="field">
+                <label for="service-link">Link</label>
+                <input type="url" name="link" id="service-link" placeholder="https://example.com">
+            </div>
+
+            <button type="submit" class="btn btn-primary">Create service</button>
+        </form>
+    </article>
+</section>
+
+<section class="grid two-col">
+    <article class="panel">
+        <h2 class="section-title" style="margin-bottom: 1rem;">Users</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>Role</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td>{{ user.username }}</td>
+                        <td><span class="role-badge {{ user.role }}">{{ user.role }}</span></td>
+                        <td class="muted">{{ user.created_at }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
+    </article>
 
-        <div class="grid">
-            <div class="panel">
-                <h2>Users</h2>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Username</th>
-                            <th>Role</th>
-                            <th>Created</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for user in users %}
-                        <tr>
-                            <td>{{ user.username }}</td>
-                            <td><span class="role-badge">{{ user.role }}</span></td>
-                            <td>{{ user.created_at }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="panel">
-                <h2>Services</h2>
-                <table>
-                    <thead>
+    <article class="panel">
+        <h2 class="section-title" style="margin-bottom: 1rem;">Services</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Address</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for service in services %}
+                    <tr>
+                        <td>
+                            <div style="font-weight: 600;">{{ service.name }}</div>
+                            <div class="muted" style="font-size: 0.88rem; word-break: break-word;">{{ service.id }}</div>
+                        </td>
+                        <td><span class="role-badge {{ service.type }}">{{ service.type }}</span></td>
+                        <td class="muted" style="word-break: break-word;">{{ service.address }}</td>
+                        <td>
+                            <form method="post" action="/admin/services/{{ service.id }}/delete" style="margin:0;">
+                                <button type="submit" class="btn btn-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+</section>
+{% endblock %}
                         <tr>
                             <th>Name</th>
                             <th>Type</th>

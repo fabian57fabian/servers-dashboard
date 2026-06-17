@@ -1,115 +1,31 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Service Dashboard</title>
-    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-    <style>
-        :root {
-            --bg-color: #f0f4f8;
-            --card-bg: #ffffff;
-            --text-main: #1f2937;
-            --text-muted: #4b5563;
-            --gemini-gradient: linear-gradient(135deg, #1a73e8, #8e24aa);
-            --error-color: #dc2626;
-        }
+{% extends "base.html" %}
 
-        body {
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background: radial-gradient(circle at top, rgba(26, 115, 232, 0.14), transparent 32%), var(--bg-color);
-            color: var(--text-main);
-            margin: 0;
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1.5rem;
-        }
+{% block title %}Login - Service Dashboard{% endblock %}
 
-        .card {
-            width: 100%;
-            max-width: 420px;
-            background: var(--card-bg);
-            border-radius: 24px;
-            padding: 2rem;
-            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
-        }
-
-        h1 {
-            margin-top: 0;
-            margin-bottom: 0.5rem;
-            font-size: 2rem;
-        }
-
-        p {
-            color: var(--text-muted);
-            margin-top: 0;
-            margin-bottom: 1.5rem;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 0.4rem;
-            font-weight: 600;
-        }
-
-        input {
-            width: 100%;
-            box-sizing: border-box;
-            border: 1px solid #d1d5db;
-            border-radius: 14px;
-            padding: 0.9rem 1rem;
-            font-size: 1rem;
-            margin-bottom: 1rem;
-            outline: none;
-        }
-
-        input:focus {
-            border-color: #1a73e8;
-            box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.12);
-        }
-
-        .error {
-            margin-bottom: 1rem;
-            padding: 0.85rem 1rem;
-            border-radius: 12px;
-            background: rgba(220, 38, 38, 0.08);
-            color: var(--error-color);
-            font-weight: 500;
-        }
-
-        button {
-            width: 100%;
-            border: none;
-            border-radius: 14px;
-            padding: 0.95rem 1rem;
-            font-size: 1rem;
-            font-weight: 700;
-            color: #fff;
-            background: var(--gemini-gradient);
-            cursor: pointer;
-        }
-    </style>
-</head>
-<body>
-<div class="card">
-    <h1>Sign in</h1>
-    <p>Use your dashboard account to access services and the admin console.</p>
+{% block body %}
+<section class="auth-card" style="max-width: 520px; margin: 6vh auto 0;">
+    <div class="brand" style="margin-bottom: 1.25rem;">
+        <p class="eyebrow">Service Dashboard</p>
+        <h1 class="title" style="font-size: clamp(2rem, 5vw, 3rem);">Sign in with style</h1>
+        <p class="subtitle">Use your dashboard account to access services, edit service documentation, and open the admin console.</p>
+    </div>
 
     {% if error %}
-    <div class="error">{{ error }}</div>
+    <div class="error" style="margin-bottom: 1rem;">{{ error }}</div>
     {% endif %}
 
     <form method="post" action="/login">
-        <label for="username">Username</label>
-        <input type="text" name="username" id="username" value="{{ username }}" autocomplete="username" required>
+        <div class="field">
+            <label for="username">Username</label>
+            <input type="text" name="username" id="username" value="{{ username }}" autocomplete="username" required>
+        </div>
 
-        <label for="password">Password</label>
-        <input type="password" name="password" id="password" autocomplete="current-password" required>
+        <div class="field">
+            <label for="password">Password</label>
+            <input type="password" name="password" id="password" autocomplete="current-password" required>
+        </div>
 
-        <button type="submit">Login</button>
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.25rem;">Login</button>
     </form>
-</div>
-</body>
-</html>
+</section>
+{% endblock %}

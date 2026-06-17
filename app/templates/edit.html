@@ -1,108 +1,30 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Service - {{ service.name }}</title>
-    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-    <style>
-        :root {
-            --bg-color: #f0f4f8;
-            --card-bg: #ffffff;
-            --text-main: #1f2937;
-            --gemini-gradient: linear-gradient(135deg, #1a73e8, #8e24aa);
-        }
+{% extends "base.html" %}
 
-        body {
-            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            margin: 0;
-            padding: 2rem 1rem;
-            display: flex;
-            justify-content: center;
-        }
+{% block title %}Edit Service - {{ service.name }}{% endblock %}
 
-        .container {
-            max-width: 800px;
-            width: 100%;
-            background-color: var(--card-bg);
-            padding: 2rem;
-            border-radius: 24px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
-        }
-
-        h1 {
-            font-size: 2rem;
-            margin-top: 0;
-            margin-bottom: 1.5rem;
-        }
-
-        textarea {
-            width: 100%;
-            height: 300px;
-            padding: 1rem;
-            border: 2px solid #e5e7eb;
-            border-radius: 16px;
-            font-family: monospace;
-            font-size: 1rem;
-            resize: vertical;
-            box-sizing: border-box;
-            margin-bottom: 1.5rem;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        textarea:focus {
-            border-color: #1a73e8;
-        }
-
-        .actions {
-            display: flex;
-            gap: 1rem;
-        }
-
-        .btn {
-            padding: 0.75rem 1.5rem;
-            border-radius: 12px;
-            text-decoration: none;
-            font-size: 1rem;
-            font-weight: 600;
-            border: none;
-            cursor: pointer;
-        }
-
-        .btn-primary {
-            background: var(--gemini-gradient);
-            color: white;
-            flex-grow: 1;
-        }
-
-        .btn-secondary {
-            background-color: #f3f4f6;
-            color: var(--text-main);
-            border: 1px solid #e5e7eb;
-        }
-    </style>
-</head>
-<body>
-
-<div class="container">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem; flex-wrap:wrap;">
-        <h1>Editing: {{ service.name }}</h1>
+{% block body %}
+<header class="page-header">
+    <div class="brand">
+        <p class="eyebrow">Markdown editor</p>
+        <h1 class="title" style="font-size: clamp(1.8rem, 3vw, 2.6rem);">Editing {{ service.name }}</h1>
+        <p class="subtitle">Keep service notes, runbooks, and deployment reminders in Markdown. Changes save directly back to the service record.</p>
+    </div>
+    <div class="header-actions">
         <a href="/" class="btn btn-secondary">Back to Dashboard</a>
     </div>
-    
+</header>
+
+<section class="panel">
     <form action="/edit/{{ service.id }}" method="post">
-        <label for="description" style="display:block; margin-bottom: 0.5rem; font-weight: 600;">Description (Markdown)</label>
-        <textarea name="description" id="description">{{ service.description }}</textarea>
-        
-        <div class="actions">
+        <div class="field">
+            <label for="description">Description (Markdown)</label>
+            <textarea name="description" id="description" style="min-height: 360px;">{{ service.description }}</textarea>
+        </div>
+
+        <div class="actions-row" style="justify-content: space-between;">
             <a href="/" class="btn btn-secondary">Cancel</a>
             <button type="submit" class="btn btn-primary">Save Changes</button>
         </div>
     </form>
-</div>
-
-</body>
-</html>
+</section>
+{% endblock %}
