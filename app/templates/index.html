@@ -138,8 +138,27 @@
 <body>
 
 <div class="container">
-    <h1>My Services</h1>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1.5rem; flex-wrap:wrap;">
+        <div>
+            <h1 style="margin-bottom:0.35rem; text-align:left;">My Services</h1>
+            <div style="color: var(--text-muted); font-size: 0.95rem;">Signed in as <strong>{{ current_user.username }}</strong> · {{ current_user.role }}</div>
+        </div>
+        <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+            {% if is_admin %}
+            <a href="/admin" class="btn btn-secondary">Admin Console</a>
+            {% endif %}
+            <form method="post" action="/logout" style="margin:0;">
+                <button type="submit" class="btn btn-secondary" style="width:100%;">Logout</button>
+            </form>
+        </div>
+    </div>
     <div class="grid">
+        {% if services|length == 0 %}
+        <div class="card" style="grid-column: 1 / -1; text-align: center;">
+            <h2 style="margin-top: 0;">No services yet</h2>
+            <p style="color: var(--text-muted); margin-bottom: 0;">Add services to the MongoDB collection to populate this dashboard.</p>
+        </div>
+        {% endif %}
         {% for service in services %}
         <div class="card" id="service-{{ service.id }}">
             <div class="card-header">
@@ -153,7 +172,9 @@
                 {% if service.link %}
                 <a href="{{ service.link }}" target="_blank" class="btn btn-primary">Open Service</a>
                 {% endif %}
+                {% if is_admin %}
                 <a href="/edit/{{ service.id }}" class="btn btn-secondary">Edit Wiki</a>
+                {% endif %}
             </div>
         </div>
         {% endfor %}
@@ -165,7 +186,12 @@
         const services = {{ services | tojson | safe }};
         services.forEach(service => {
             fetch(`/api/status/${service.id}`)
-                .then(response => response.json())
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error("Status check failed");
+                    }
+                    return response.json();
+                })
                 .then(data => {
                     const badge = document.getElementById(`badge-${service.id}`);
                     badge.textContent = data.status;

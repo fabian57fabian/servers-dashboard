@@ -10,6 +10,8 @@
 
 A lightweight, responsive web dashboard to monitor and manage all your personal services across multiple servers. Features a clean, "Gemini-inspired" UI and allows you to write and edit wiki-style Markdown descriptions for every service directly from your browser. ✨
 
+The dashboard now includes session-based login, role-based access, and an admin console for creating user accounts.
+
 ---
 
 ## 📑 Table of Contents
@@ -27,6 +29,8 @@ A lightweight, responsive web dashboard to monitor and manage all your personal 
 - **Real-Time Status Monitoring**: Asynchronously checks if your services are online without freezing the page. ⚡
 - **Multi-Protocol Support**: Checks web pages via HTTP/HTTPS and databases/Telegram bots via TCP ping. 🛡️
 - **Built-in Markdown Editor**: Edit service descriptions on the fly using standard Markdown. 📝
+- **Login and Roles**: Session-based auth with `user` and `admin` accounts. 🔐
+- **Admin Console**: Admins can create new users from the web UI. 👥
 - **Gemini-Inspired UI**: A modern, clean, and responsive design that looks great on both desktop and mobile. 💎
 - **Containerized**: Fully Dockerized for instant deployment and easy management. 🐳
 - **MongoDB Persistence**: Services are stored in MongoDB with a seeded default catalog on first run. 🗄️
@@ -42,6 +46,7 @@ A lightweight, responsive web dashboard to monitor and manage all your personal 
     - `markdown` (for rendering wiki pages)
     - `motor` (for async MongoDB access)
     - `python-multipart` (for form handling)
+    - FastAPI/Starlette session middleware for browser login
 - **Deployment**: Docker & Docker Compose
 - **Database**: MongoDB 7
 
@@ -90,6 +95,8 @@ A lightweight, responsive web dashboard to monitor and manage all your personal 
 Services are saved in MongoDB, in the `fab_dashboard.services` collection by default. The app seeds the collection with two starter services on the first run. 💾
 If an old `app/data/services.json` file is present, the app imports it once on startup and renames it to `services.json.migrated` so it is not reused again.
 
+The users collection lives in `fab_dashboard.users`. On first start, the app creates an initial admin account from the environment variables below if the collection is empty.
+
 ### Service Type Examples:
 
 #### 1️⃣ Web Services (`"type": "http"`)
@@ -117,6 +124,22 @@ Use this for services that listen on a specific port (e.g., PostgreSQL, Redis). 
     "link": ""
 }
 ```
+
+### Authentication and Access
+
+- Visit `/login` to sign in.
+- Regular users can view the dashboard and status checks.
+- Admin users can also open `/admin` and create new accounts.
+- Editing service descriptions is admin-only.
+
+### Environment Variables
+
+- `SESSION_SECRET_KEY` - secret used to sign the login session cookie.
+- `INITIAL_ADMIN_USERNAME` - username for the first admin account.
+- `INITIAL_ADMIN_PASSWORD` - password for the first admin account.
+- `INITIAL_ADMIN_ROLE` - role used for bootstrap, defaults to `admin`.
+
+The Docker Compose file provides local defaults so the app starts immediately, but you should override them for real deployments.
 
 ---
 

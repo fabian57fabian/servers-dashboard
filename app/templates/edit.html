@@ -87,7 +87,10 @@
 <body>
 
 <div class="container">
-    <h1>Editing: {{ service.name }}</h1>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem; flex-wrap:wrap;">
+        <h1>Editing: {{ service.name }}</h1>
+        <a href="/" class="btn btn-secondary">Back to Dashboard</a>
+    </div>
     
     <form action="/edit/{{ service.id }}" method="post">
         <label for="description" style="display:block; margin-bottom: 0.5rem; font-weight: 600;">Description (Markdown)</label>

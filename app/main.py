@@ -1,20 +1,43 @@
 import os
-import socket
 
-import httpx
-import markdown
-from fastapi import FastAPI, Request, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler as default_http_exception_handler
+from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
 
+from dependencies.auth import hash_password
 from repositories.services_repository import ServicesRepository
+from repositories.users_repository import UsersRepository
+from routers.admin import admin_router
+from routers.auth import auth_router
+from routers.services import services_router
+from state import set_services_repository, set_users_repository
 
 app = FastAPI(title="Service Dashboard")
 templates = Jinja2Templates(directory="templates")
 
 MONGODB_URI = os.getenv("MONGODB_URI", None)
 MONGODB_DB = os.getenv("MONGODB_DB", None)
+SESSION_SECRET_KEY = os.getenv("SESSION_SECRET_KEY", "dev-session-secret-change-me")
+INITIAL_ADMIN_USERNAME = os.getenv("INITIAL_ADMIN_USERNAME", "admin")
+INITIAL_ADMIN_PASSWORD = os.getenv("INITIAL_ADMIN_PASSWORD", "admin123")
+INITIAL_ADMIN_ROLE = os.getenv("INITIAL_ADMIN_ROLE", "admin")
+
 repository: ServicesRepository | None = None
+users_repository: UsersRepository | None = None
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=SESSION_SECRET_KEY,
+    session_cookie="fab_dashboard_session",
+    same_site="lax",
+    https_only=False,
+)
+
+app.include_router(auth_router)
+app.include_router(services_router)
+app.include_router(admin_router)
 
 
 def get_repository():
@@ -22,63 +45,43 @@ def get_repository():
         raise RuntimeError("Mongo repository has not been initialized")
     return repository
 
+
+def get_users_repo():
+    if users_repository is None:
+        raise RuntimeError("Users repository has not been initialized")
+    return users_repository
+
+
+@app.exception_handler(HTTPException)
+async def custom_http_exception_handler(request: Request, exc: HTTPException):
+    if exc.status_code == 401 and not request.url.path.startswith("/api/"):
+        return RedirectResponse(url="/login", status_code=303)
+
+    if exc.status_code == 403 and not request.url.path.startswith("/api/"):
+        return RedirectResponse(url="/", status_code=303)
+
+    return await default_http_exception_handler(request, exc)
+
 @app.on_event("startup")
 async def startup_event():
-    global repository
+    global repository, users_repository
     repository = ServicesRepository(MONGODB_URI, MONGODB_DB)
+    users_repository = UsersRepository(MONGODB_URI, MONGODB_DB)
     await repository.initialize()
+    await users_repository.initialize()
+    set_services_repository(repository)
+    set_users_repository(users_repository)
+
+    if await users_repository.collection.count_documents({}) == 0:
+        await users_repository.seed_initial_admin(
+            INITIAL_ADMIN_USERNAME,
+            hash_password(INITIAL_ADMIN_PASSWORD),
+            role=INITIAL_ADMIN_ROLE,
+        )
 
 @app.on_event("shutdown")
 async def shutdown_event():
     if repository is not None:
         repository.close()
-
-
-@app.get("/", response_class=HTMLResponse)
-async def read_root(request: Request):
-    services = await get_repository().load_services()
-    # Pre-render markdown to HTML for the template
-    for svc in services:
-        svc["description_html"] = markdown.markdown(svc.get("description", ""))
-    return templates.TemplateResponse("index.html", {"request": request, "services": services})
-
-@app.get("/edit/{service_id}", response_class=HTMLResponse)
-async def edit_service_get(request: Request, service_id: str):
-    service = await get_repository().get_service(service_id)
-    if not service:
-        raise HTTPException(status_code=404, detail="Service not found")
-    return templates.TemplateResponse("edit.html", {"request": request, "service": service})
-
-@app.post("/edit/{service_id}")
-async def edit_service_post(service_id: str, description: str = Form(...)):
-    result = await get_repository().update_service_description(service_id, description)
-    if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Service not found")
-    return RedirectResponse(url="/", status_code=303)
-
-@app.get("/api/status/{service_id}")
-async def check_status(service_id: str):
-    service = await get_repository().get_service(service_id)
-    if not service:
-        raise HTTPException(status_code=404, detail="Service not found")
-
-    is_up = False
-    svc_type = service.get("type", "http")
-    address = service.get("address", "")
-
-    try:
-        if svc_type == "http":
-            async with httpx.AsyncClient(timeout=3.0) as client:
-                response = await client.get(address)
-                is_up = response.status_code < 400
-        elif svc_type == "tcp":
-            host, port = address.split(":")
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(3.0)
-            result = sock.connect_ex((host, int(port)))
-            is_up = (result == 0)
-            sock.close()
-    except Exception:
-        is_up = False
-
-    return {"id": service_id, "status": "up" if is_up else "down"}
+    if users_repository is not None:
+        users_repository.close()

@@ -7,6 +7,10 @@ services:
     environment:
       MONGODB_URI: mongodb://${MONGODB_USERNAME}:${MONGODB_PASSWORD}@mongo:27017
       MONGODB_DB: ${MONGODB_DB}
+      SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:-dev-session-secret-change-me}
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-admin}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-admin123}
+      INITIAL_ADMIN_ROLE: admin
     ports:
       - "8000:8000"
     restart: unless-stopped

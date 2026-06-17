@@ -33,6 +33,9 @@ Access the dashboard at http://localhost:8000.
 
 - [app/main.py](app/main.py) - Core logic, routes, and background status checking.
 - [app/repositories/services_repository.py](app/repositories/services_repository.py) - Mongo repository for service records.
+- [app/repositories/users_repository.py](app/repositories/users_repository.py) - Mongo repository for user accounts and bootstrap admin seeding.
+- [app/routers/](app/routers) - APIRouters for auth, services, and admin flows.
+- [app/dependencies/auth.py](app/dependencies/auth.py) - Session and role helpers for protected routes.
 - [app/templates/index.html](app/templates/index.html) - Main dashboard UI.
 - [app/templates/edit.html](app/templates/edit.html) - Service description editor (Markdown).
 
@@ -42,6 +45,7 @@ Access the dashboard at http://localhost:8000.
 - **TCP Address Format:** Must be `HOST:PORT` (e.g., `192.168.1.10:80`).
 - **Markdown Rendering:** Service `description` contains Markdown and is rendered in the UI.
 - **Repository Pattern:** Keep Mongo access inside `app/repositories/*_repository.py` files and return cleaned plain dictionaries to the routes.
+- **Auth Pattern:** Use session cookies, dependency-based role checks, and router separation for auth, service, and admin concerns.
 
 ## 🧩 Adding a New Mongo Repository
 
@@ -60,4 +64,4 @@ When a task introduces a new Mongo collection and service, follow the same patte
 
 1. **Path Resolution:** The application expects to be executed within the `app/` folder to locate `templates/` and `data/` siblings.
 2. **Mongo Startup:** The app depends on `MONGODB_URI` and `MONGODB_DB`; repository initialization will fail fast if they are missing.
-3. **No Auth:** Currently, no security layer exists for the `/edit` routes.
+3. **Protected Routes:** The dashboard now requires login, and `/edit` plus `/admin` are admin-only.
