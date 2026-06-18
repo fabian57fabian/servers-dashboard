@@ -146,4 +146,4 @@ The Docker Compose file provides local defaults so the app starts immediately, b
 ## 🧭 Usage
 
 - **Viewing Status**: Open the main page to see real-time status badges (Green = Up, Red = Down). ✅
-- **Editing Descriptions**: Click the **Edit Wiki** button on any service card to open the editor. You can use standard Markdown to document credentials, ports, or notes. 🧾
+- **Editing**: Click the **Edit** button on any service card to open the editor. You can use standard Markdown to document credentials, ports, or notes. 🧾
