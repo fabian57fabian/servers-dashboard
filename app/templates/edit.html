@@ -5,9 +5,9 @@
 {% block body %}
 <header class="page-header">
     <div class="brand">
-        <p class="eyebrow">Markdown editor</p>
+        <p class="eyebrow">Service editor</p>
         <h1 class="title" style="font-size: clamp(1.8rem, 3vw, 2.6rem);">Editing {{ service.name }}</h1>
-        <p class="subtitle">Keep service notes, runbooks, and deployment reminders in Markdown. Changes save directly back to the service record.</p>
+        <p class="subtitle">Change the service name, type, address, link, and Markdown notes. Changes save directly back to the service record.</p>
     </div>
     <div class="header-actions">
         <a href="/" class="btn btn-secondary">Back to Dashboard</a>
@@ -15,7 +15,34 @@
 </header>
 
 <section class="panel">
+    {% if error %}
+    <div class="error" style="margin-bottom: 1rem;">{{ error }}</div>
+    {% endif %}
+
     <form action="/edit/{{ service.id }}" method="post">
+        <div class="field">
+            <label for="name">Name</label>
+            <input type="text" name="name" id="name" value="{{ service.name }}" required>
+        </div>
+
+        <div class="field">
+            <label for="service_type">Type</label>
+            <select name="service_type" id="service_type" required>
+                <option value="http" {% if service.type == 'http' %}selected{% endif %}>http</option>
+                <option value="tcp" {% if service.type == 'tcp' %}selected{% endif %}>tcp</option>
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="address">Address</label>
+            <input type="text" name="address" id="address" value="{{ service.address }}" required>
+        </div>
+
+        <div class="field">
+            <label for="link">Link</label>
+            <input type="url" name="link" id="link" value="{{ service.link }}" placeholder="https://example.com">
+        </div>
+
         <div class="field">
             <label for="description">Description (Markdown)</label>
             <textarea name="description" id="description" style="min-height: 360px;">{{ service.description }}</textarea>

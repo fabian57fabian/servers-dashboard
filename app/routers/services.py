@@ -5,6 +5,7 @@ import markdown
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from pymongo.errors import DuplicateKeyError
 
 from dependencies.auth import require_admin_user, require_authenticated_user
 from state import get_services_repository
@@ -52,11 +53,60 @@ async def edit_service_get(
 
 @services_router.post("/edit/{service_id}")
 async def edit_service_post(
+    request: Request,
     service_id: str,
-    description: str = Form(...),
+    name: str = Form(...),
+    service_type: str = Form(...),
+    address: str = Form(...),
+    description: str = Form(""),
+    link: str = Form(""),
     current_user=Depends(require_admin_user),
 ):
-    result = await get_services_repository().update_service_description(service_id, description)
+    try:
+        result = await get_services_repository().update_service(
+            service_id,
+            name,
+            service_type,
+            address,
+            description,
+            link,
+        )
+    except ValueError as exc:
+        return templates.TemplateResponse(
+            "edit.html",
+            {
+                "request": request,
+                "service": {
+                    "id": service_id,
+                    "name": name,
+                    "type": service_type,
+                    "address": address,
+                    "description": description,
+                    "link": link,
+                },
+                "current_user": current_user,
+                "error": str(exc),
+            },
+            status_code=400,
+        )
+    except DuplicateKeyError:
+        return templates.TemplateResponse(
+            "edit.html",
+            {
+                "request": request,
+                "service": {
+                    "id": service_id,
+                    "name": name,
+                    "type": service_type,
+                    "address": address,
+                    "description": description,
+                    "link": link,
+                },
+                "current_user": current_user,
+                "error": "Service name already exists.",
+            },
+            status_code=400,
+        )
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Service not found")
     return RedirectResponse(url="/", status_code=303)

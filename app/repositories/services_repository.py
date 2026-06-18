@@ -93,6 +93,39 @@ class ServicesRepository:
         await self.collection.insert_one(doc)
         return self._clean_service(doc)
 
+    async def update_service(
+        self,
+        service_id,
+        name,
+        service_type,
+        address,
+        description="",
+        link="",
+    ):
+        normalized_name = self._normalize_text(name)
+        normalized_address = self._normalize_text(address)
+        normalized_description = self._normalize_text(description)
+        normalized_link = self._normalize_text(link)
+        normalized_type = self._normalize_service_type(service_type)
+
+        if not normalized_name:
+            raise ValueError("Service name is required")
+        if not normalized_address:
+            raise ValueError("Service address is required")
+
+        return await self.collection.update_one(
+            {"id": service_id},
+            {
+                "$set": {
+                    "name": normalized_name,
+                    "type": normalized_type,
+                    "address": normalized_address,
+                    "description": normalized_description,
+                    "link": normalized_link,
+                }
+            },
+        )
+
     async def find_by_name(self, name: str):
         normalized_name = self._normalize_text(name)
         if not normalized_name:
