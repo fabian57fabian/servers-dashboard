@@ -70,11 +70,13 @@ async def create_service(
     type: str = Form(...),
     address: str = Form(...),
     description: str = Form(""),
-    link: str = Form(""),
+    link: str | None = Form(None),
     current_user=Depends(require_admin_user),
 ):
     try:
-        await get_services_repository().create_service(name, type, address, description=description, link=link)
+        # If link not provided, fallback to address
+        final_link = (link or address).strip()
+        await get_services_repository().create_service(name, type, address, description=description, link=final_link)
     except ValueError as exc:
         return await render_admin_console(request, current_user, error=str(exc), status_code=400)
 
@@ -125,12 +127,14 @@ async def import_config(request: Request, current_user=Depends(require_admin_use
             skipped += 1
             continue
         try:
+            # If link is missing, default to address for imported services as well
+            link_value = svc.get("link") or svc.get("address") or ""
             await repo.create_service(
                 svc.get("name"),
                 svc.get("type"),
                 svc.get("address"),
                 description=svc.get("description", ""),
-                link=svc.get("link", ""),
+                link=link_value,
             )
             created += 1
         except ValueError:

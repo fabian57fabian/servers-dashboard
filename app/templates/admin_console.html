@@ -79,7 +79,8 @@
                 <textarea name="description" id="service-description" placeholder="Markdown supported"></textarea>
             </div>
 
-            <div class="field">
+            <button type="button" id="toggle-link-btn" class="btn btn-secondary" style="margin-bottom:0.5rem;" onclick="toggleLinkField()">Show link</button>
+            <div id="service-link-field" class="field" style="display:none;">
                 <label for="service-link">Link</label>
                 <input type="url" name="link" id="service-link" placeholder="https://example.com">
             </div>
@@ -134,6 +135,19 @@ async function handleImportConfig() {
         alert('Network error: ' + err);
     }
 }
+
+    function toggleLinkField() {
+        const field = document.getElementById('service-link-field');
+        const btn = document.getElementById('toggle-link-btn');
+        if (!field || !btn) { return; }
+        if (field.style.display === 'none' || field.style.display === '') {
+            field.style.display = 'block';
+            btn.textContent = 'Hide link';
+        } else {
+            field.style.display = 'none';
+            btn.textContent = 'Show link';
+        }
+    }
 </script>
 
 <section class="grid two-col">
