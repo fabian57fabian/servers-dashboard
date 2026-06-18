@@ -21,222 +21,271 @@
 <div class="error" style="margin-bottom: 1rem;">{{ error }}</div>
 {% endif %}
 
-<section class="grid two-col" style="margin-bottom: 1rem;">
-    <article class="panel">
-        <p class="eyebrow">Access control</p>
-        <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Create user</h2>
-        <p class="subtitle" style="margin-bottom: 1rem;">Add regular users or additional admins. Username uniqueness is enforced by the repository.</p>
+<style>
+    .tab-strip {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-bottom: 1rem;
+    }
 
-        <form method="post" action="/admin/users">
-            <div class="field">
-                <label for="username">Username</label>
-                <input type="text" name="username" id="username" required>
-            </div>
+    .tab-button {
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.04);
+        color: inherit;
+        border-radius: 999px;
+        padding: 0.75rem 1rem;
+        cursor: pointer;
+        font: inherit;
+    }
 
-            <div class="field">
-                <label for="password">Password</label>
-                <input type="password" name="password" id="password" required>
-            </div>
+    .tab-button.is-active {
+        background: var(--accent, #7c5cff);
+        color: white;
+        border-color: transparent;
+    }
 
-            <div class="field">
-                <label for="role">Role</label>
-                <select name="role" id="role">
-                    <option value="user">user</option>
-                    <option value="admin">admin</option>
-                </select>
-            </div>
+    .tab-panel {
+        display: none;
+    }
 
-            <button type="submit" class="btn btn-primary">Create user</button>
-        </form>
-    </article>
+    .tab-panel.is-active {
+        display: block;
+    }
+</style>
 
-    <article class="panel">
-        <p class="eyebrow">Inventory</p>
-        <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Create service</h2>
-        <p class="subtitle" style="margin-bottom: 1rem;">Add HTTP or TCP services with Markdown descriptions and optional links.</p>
+<section class="panel" style="margin-bottom: 1rem;">
+    <div class="tab-strip" role="tablist" aria-label="Admin areas">
+        <button type="button" class="tab-button is-active" role="tab" aria-selected="true" aria-controls="tab-users" id="tab-users-button" data-tab-target="users">Users</button>
+        <button type="button" class="tab-button" role="tab" aria-selected="false" aria-controls="tab-services" id="tab-services-button" data-tab-target="services">Services</button>
+        <button type="button" class="tab-button" role="tab" aria-selected="false" aria-controls="tab-export" id="tab-export-button" data-tab-target="export">Export</button>
+    </div>
 
-        <form method="post" action="/admin/services">
-            <div class="field">
-                <label for="service-name">Name</label>
-                <input type="text" name="name" id="service-name" required>
-            </div>
+    <div id="tab-users" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-users-button">
+        <section class="grid two-col">
+            <article class="panel">
+                <p class="eyebrow">Access control</p>
+                <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Create user</h2>
+                <p class="subtitle" style="margin-bottom: 1rem;">Add regular users or additional admins. Username uniqueness is enforced by the repository.</p>
 
-            <div class="field">
-                <label for="service-type">Type</label>
-                <select name="type" id="service-type">
-                    <option value="http">http</option>
-                    <option value="tcp">tcp</option>
-                </select>
-            </div>
+                <form method="post" action="/admin/users">
+                    <div class="field">
+                        <label for="username">Username</label>
+                        <input type="text" name="username" id="username" required>
+                    </div>
 
-            <div class="field">
-                <label for="service-address">Address</label>
-                <input type="text" name="address" id="service-address" placeholder="https://example.com or 127.0.0.1:5432" required>
-            </div>
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <input type="password" name="password" id="password" required>
+                    </div>
 
-            <div class="field">
-                <label for="service-description">Description</label>
-                <textarea name="description" id="service-description" placeholder="Markdown supported"></textarea>
-            </div>
+                    <div class="field">
+                        <label for="role">Role</label>
+                        <select name="role" id="role">
+                            <option value="user">user</option>
+                            <option value="admin">admin</option>
+                        </select>
+                    </div>
 
-            <button type="button" id="toggle-link-btn" class="btn btn-secondary" style="margin-bottom:0.5rem;" onclick="toggleLinkField()">Show link</button>
-            <div id="service-link-field" class="field" style="display:none;">
-                <label for="service-link">Link</label>
-                <input type="url" name="link" id="service-link" placeholder="https://example.com">
-            </div>
+                    <button type="submit" class="btn btn-primary">Create user</button>
+                </form>
+            </article>
 
-            <button type="submit" class="btn btn-primary">Create service</button>
-        </form>
-    </article>
-</section>
+            <article class="panel">
+                <h2 class="section-title" style="margin-bottom: 1rem;">Users</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Role</th>
+                                <th>Created</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                            <tr>
+                                <td>{{ user.username }}</td>
+                                <td><span class="role-badge {{ user.role }}">{{ user.role }}</span></td>
+                                <td class="muted">{{ user.created_at }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+    </div>
 
-<section class="grid two-col" style="margin-bottom: 1rem;">
-    <article class="panel" style="grid-column: 1 / span 2;">
-        <p class="eyebrow">Export / Import</p>
-        <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Export / Import Services</h2>
-        <p class="subtitle" style="margin-bottom: 0.75rem;">Export current services to JSON and import new/updated configurations. Duplicates by name are skipped on import.</p>
+    <div id="tab-services" class="tab-panel" role="tabpanel" aria-labelledby="tab-services-button">
+        <section class="grid two-col">
+            <article class="panel">
+                <p class="eyebrow">Inventory</p>
+                <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Create service</h2>
+                <p class="subtitle" style="margin-bottom: 1rem;">Add HTTP or TCP services with Markdown descriptions and optional links.</p>
 
-        <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem;">
-            <a href="/admin/export_config" class="btn btn-secondary" >Export Services Config</a>
-        </div>
+                <form method="post" action="/admin/services">
+                    <div class="field">
+                        <label for="service-name">Name</label>
+                        <input type="text" name="name" id="service-name" required>
+                    </div>
 
-        <div class="field" style="margin-top: 0.5rem;">
-            <label for="import-config-json">Import JSON</label>
-            <textarea id="import-config-json" placeholder='{"services":[{"name":"New Service","type":"http","address":"https://example.com","description":"","link":""}]}'' style="width:100%; height: 140px;"></textarea>
-        </div>
-        <button class="btn btn-primary" onclick="handleImportConfig()" style="margin-top:0.5rem;">Import</button>
-    </article>
+                    <div class="field">
+                        <label for="service-type">Type</label>
+                        <select name="type" id="service-type">
+                            <option value="http">http</option>
+                            <option value="tcp">tcp</option>
+                        </select>
+                    </div>
+
+                    <div class="field">
+                        <label for="service-address">Address</label>
+                        <input type="text" name="address" id="service-address" placeholder="https://example.com or 127.0.0.1:5432" required>
+                    </div>
+
+                    <div class="field">
+                        <label for="service-description">Description</label>
+                        <textarea name="description" id="service-description" placeholder="Markdown supported"></textarea>
+                    </div>
+
+                    <button type="button" id="toggle-link-btn" class="btn btn-secondary" style="margin-bottom:0.5rem;">Show link</button>
+                    <div id="service-link-field" class="field" style="display:none;">
+                        <label for="service-link">Link</label>
+                        <input type="url" name="link" id="service-link" placeholder="https://example.com">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Create service</button>
+                </form>
+            </article>
+
+            <article class="panel">
+                <h2 class="section-title" style="margin-bottom: 1rem;">Services</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Type</th>
+                                <th>Address</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for service in services %}
+                            <tr>
+                                <td>
+                                    <div style="font-weight: 600;">{{ service.name }}</div>
+                                    <div class="muted" style="font-size: 0.88rem; word-break: break-word;">{{ service.id }}</div>
+                                </td>
+                                <td><span class="role-badge {{ service.type }}">{{ service.type }}</span></td>
+                                <td class="muted" style="word-break: break-word;">{{ service.address }}</td>
+                                <td>
+                                    <form method="post" action="/admin/services/{{ service.id }}/delete" style="margin:0;">
+                                        <button type="submit" class="btn btn-danger">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+    </div>
+
+    <div id="tab-export" class="tab-panel" role="tabpanel" aria-labelledby="tab-export-button">
+        <section class="grid two-col">
+            <article class="panel" style="grid-column: 1 / span 2;">
+                <p class="eyebrow">Export / Import</p>
+                <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Export / Import Services</h2>
+                <p class="subtitle" style="margin-bottom: 0.75rem;">Export current services to JSON and import new/updated configurations. Duplicates by name are skipped on import.</p>
+
+                <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem;">
+                    <a href="/admin/export_config" class="btn btn-secondary">Export Services Config</a>
+                </div>
+
+                <div class="field" style="margin-top: 0.5rem;">
+                    <label for="import-config-json">Import JSON</label>
+                    <textarea id="import-config-json" placeholder='{"services":[{"name":"New Service","type":"http","address":"https://example.com","description":"","link":""}]}' style="width:100%; height: 140px;"></textarea>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="handleImportConfig()" style="margin-top:0.5rem;">Import</button>
+            </article>
+        </section>
+    </div>
 </section>
 
 <script>
+function setActiveTab(tabName) {
+    const panels = document.querySelectorAll('.tab-panel');
+    const buttons = document.querySelectorAll('.tab-button');
+
+    panels.forEach((panel) => {
+        panel.classList.toggle('is-active', panel.id === `tab-${tabName}`);
+    });
+
+    buttons.forEach((button) => {
+        const isActive = button.dataset.tabTarget === tabName;
+        button.classList.toggle('is-active', isActive);
+        button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+}
+
 async function handleImportConfig() {
     const textarea = document.getElementById('import-config-json');
     if (!textarea) { return; }
+
     let payload;
     try {
         payload = JSON.parse(textarea.value || '{}');
-    } catch (e) {
-        alert('Invalid JSON: ' + (e?.message || 'Parse error'));
+    } catch (error) {
+        alert('Invalid JSON: ' + (error?.message || 'Parse error'));
         return;
     }
+
     try {
-        const resp = await fetch('/admin/import_config', {
+        const response = await fetch('/admin/import_config', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
-        if (resp.ok) {
+
+        if (response.ok) {
             window.location.reload();
-        } else {
-            const text = await resp.text();
-            alert('Import failed: ' + text);
+            return;
         }
-    } catch (err) {
-        alert('Network error: ' + err);
+
+        const text = await response.text();
+        alert('Import failed: ' + text);
+    } catch (error) {
+        alert('Network error: ' + error);
     }
 }
 
-    function toggleLinkField() {
-        const field = document.getElementById('service-link-field');
-        const btn = document.getElementById('toggle-link-btn');
-        if (!field || !btn) { return; }
-        if (field.style.display === 'none' || field.style.display === '') {
-            field.style.display = 'block';
-            btn.textContent = 'Hide link';
-        } else {
-            field.style.display = 'none';
-            btn.textContent = 'Show link';
-        }
+function toggleLinkField() {
+    const field = document.getElementById('service-link-field');
+    const button = document.getElementById('toggle-link-btn');
+    if (!field || !button) { return; }
+
+    if (field.style.display === 'none' || field.style.display === '') {
+        field.style.display = 'block';
+        button.textContent = 'Hide link';
+        return;
     }
+
+    field.style.display = 'none';
+    button.textContent = 'Show link';
+}
+
+document.querySelectorAll('.tab-button').forEach((button) => {
+    button.addEventListener('click', () => {
+        setActiveTab(button.dataset.tabTarget || 'users');
+    });
+});
+
+document.getElementById('toggle-link-btn')?.addEventListener('click', toggleLinkField);
+
+const requestedTab = new URLSearchParams(window.location.search).get('tab') || 'users';
+const validTabs = new Set(['users', 'services', 'export']);
+setActiveTab(validTabs.has(requestedTab) ? requestedTab : 'users');
 </script>
-
-<section class="grid two-col">
-    <article class="panel">
-        <h2 class="section-title" style="margin-bottom: 1rem;">Users</h2>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Username</th>
-                        <th>Role</th>
-                        <th>Created</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for user in users %}
-                    <tr>
-                        <td>{{ user.username }}</td>
-                        <td><span class="role-badge {{ user.role }}">{{ user.role }}</span></td>
-                        <td class="muted">{{ user.created_at }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </article>
-
-    <article class="panel">
-        <h2 class="section-title" style="margin-bottom: 1rem;">Services</h2>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>Type</th>
-                        <th>Address</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for service in services %}
-                    <tr>
-                        <td>
-                            <div style="font-weight: 600;">{{ service.name }}</div>
-                            <div class="muted" style="font-size: 0.88rem; word-break: break-word;">{{ service.id }}</div>
-                        </td>
-                        <td><span class="role-badge {{ service.type }}">{{ service.type }}</span></td>
-                        <td class="muted" style="word-break: break-word;">{{ service.address }}</td>
-                        <td>
-                            <form method="post" action="/admin/services/{{ service.id }}/delete" style="margin:0;">
-                                <button type="submit" class="btn btn-danger">Delete</button>
-                            </form>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </article>
-</section>
 {% endblock %}
-                        <tr>
-                            <th>Name</th>
-                            <th>Type</th>
-                            <th>Address</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for service in services %}
-                        <tr>
-                            <td>
-                                <div>{{ service.name }}</div>
-                                <div class="service-meta">{{ service.id }}</div>
-                            </td>
-                            <td><span class="role-badge">{{ service.type }}</span></td>
-                            <td>{{ service.address }}</td>
-                            <td>
-                                <form method="post" action="/admin/services/{{ service.id }}/delete" style="margin:0;">
-                                    <button type="submit" class="btn danger-btn">Delete</button>
-                                </form>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</div>
-</body>
-</html>
