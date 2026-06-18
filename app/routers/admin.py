@@ -151,4 +151,4 @@ async def preview_ai_services_route(
     current_user=Depends(require_admin_user),
 ):
     existing_services = await get_services_repository().load_services()
-    return await preview_ai_services(existing_services, payload.docker_ps_text)
+    return await preview_ai_services(existing_services, payload.docker_ps_text, payload.server_target)

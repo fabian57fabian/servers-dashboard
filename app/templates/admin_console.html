@@ -194,12 +194,26 @@
 
         <article class="panel" style="margin-top: 1rem;">
             <p class="eyebrow">AI services</p>
-            <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Generate services from docker ps</h2>
-            <p class="subtitle" style="margin-bottom: 1rem;">Paste the multiline output of <strong>docker ps</strong>, review the proposed services, then add the ones you want.</p>
+            <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Generate services from terminal command</h2>
+            <p class="subtitle" style="margin-bottom: 1rem;">Paste the multiline output of the following command, review the proposed services, then add the ones you want.</p>
+
+            <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; margin-bottom: 1rem; padding: 0.85rem 1rem; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; background: rgba(255, 255, 255, 0.03);">
+                <div style="flex: 1 1 240px; min-width: 0;">
+                    <p class="eyebrow" style="margin-bottom: 0.25rem;">Run this command</p>
+                      <div id="terminal-command" style="font-family: monospace; word-break: break-word;">{% raw %}docker ps -a --format '{"project": "{{.Label "com.docker.compose.project"}}", "service": "{{.Label "com.docker.compose.service"}}", "container": "{{.Names}}", "image": "{{.Image}}", "ports": "{{.Ports}}", "status": "{{.Status}}"}'{% endraw %}</div>
+                       <textarea id="terminal-command-source" hidden>{% raw %}docker ps -a --format '{"project": "{{.Label "com.docker.compose.project"}}", "service": "{{.Label "com.docker.compose.service"}}", "container": "{{.Names}}", "image": "{{.Image}}", "ports": "{{.Ports}}", "status": "{{.Status}}"}'{% endraw %}</textarea>
+                </div>
+                <button type="button" id="copy-docker-ps-btn" class="btn btn-secondary">Copy command</button>
+            </div>
 
             <div class="field">
-                <label for="ai-docker-ps-input">docker ps output</label>
-                <textarea id="ai-docker-ps-input" placeholder="Paste the full docker ps output here" style="width:100%; min-height: 180px;"></textarea>
+                <label for="ai-docker-ps-input">terminal output</label>
+                <textarea id="ai-docker-ps-input" placeholder="Paste the full output here" style="width:100%; min-height: 180px;"></textarea>
+            </div>
+
+            <div class="field">
+                <label for="ai-server-target-input">Server domain, URL, or IP</label>
+                <input type="text" id="ai-server-target-input" placeholder="example.com, https://example.com, or 192.168.1.10" required style="width:100%;">
             </div>
 
             <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; margin-bottom: 1rem;">
@@ -315,6 +329,26 @@ function toggleLinkField() {
     button.textContent = 'Show link';
 }
 
+async function copyDockerPsCommand() {
+    const command = document.getElementById('terminal-command-source')?.value?.trim() || '';
+
+    try {
+        await navigator.clipboard.writeText(command);
+        setAiStatus('Command copied.', 'ai-preview-status');
+    } catch (error) {
+        const fallbackInput = document.createElement('textarea');
+        fallbackInput.value = command;
+        fallbackInput.setAttribute('readonly', 'true');
+        fallbackInput.style.position = 'fixed';
+        fallbackInput.style.opacity = '0';
+        document.body.appendChild(fallbackInput);
+        fallbackInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(fallbackInput);
+        setAiStatus('Command copied.', 'ai-preview-status');
+    }
+}
+
 const aiState = {
     services: [],
 };
@@ -323,6 +357,26 @@ function setAiStatus(message, target = 'ai-preview-status') {
     const status = document.getElementById(target);
     if (!status) { return; }
     status.textContent = message || '';
+}
+
+function clearAiPreview(statusMessage = '') {
+    const wrap = document.getElementById('ai-services-preview-wrap');
+    const body = document.getElementById('ai-services-preview-body');
+    const addButton = document.getElementById('ai-add-selected-btn');
+
+    if (body) {
+        body.innerHTML = '';
+    }
+
+    if (wrap) {
+        wrap.style.display = 'none';
+    }
+
+    if (addButton) {
+        addButton.disabled = true;
+    }
+
+    setAiStatus(statusMessage);
 }
 
 function renderAiPreview(services) {
@@ -336,9 +390,7 @@ function renderAiPreview(services) {
     aiState.services = Array.isArray(services) ? services : [];
 
     if (!aiState.services.length) {
-        wrap.style.display = 'none';
-        addButton.disabled = true;
-        setAiStatus('No new services found.');
+        clearAiPreview('No new services found.');
         return;
     }
 
@@ -399,11 +451,18 @@ function renderAiPreview(services) {
 
 async function handleAiPreview() {
     const input = document.getElementById('ai-docker-ps-input');
+    const serverTargetInput = document.getElementById('ai-server-target-input');
     if (!input) { return; }
 
     const dockerPsText = input.value.trim();
+    const serverTarget = serverTargetInput?.value.trim() || '';
     if (!dockerPsText) {
-        setAiStatus('Paste docker ps output first.');
+        setAiStatus('Paste terminal output first.');
+        return;
+    }
+
+    if (!serverTarget) {
+        setAiStatus('Add a server domain, URL, or IP first.');
         return;
     }
 
@@ -413,13 +472,12 @@ async function handleAiPreview() {
         const response = await fetch('/admin/services/ai/preview', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ docker_ps_text: dockerPsText }),
+            body: JSON.stringify({ docker_ps_text: dockerPsText, server_target: serverTarget }),
         });
 
         if (!response.ok) {
             const text = await response.text();
             setAiStatus(`Preview failed: ${text}`);
-            renderAiPreview([]);
             return;
         }
 
@@ -427,7 +485,6 @@ async function handleAiPreview() {
         renderAiPreview(payload.services || []);
     } catch (error) {
         setAiStatus(`Network error: ${error}`);
-        renderAiPreview([]);
     }
 }
 
@@ -509,6 +566,7 @@ document.querySelectorAll('.tab-button').forEach((button) => {
 });
 
 document.getElementById('toggle-link-btn')?.addEventListener('click', toggleLinkField);
+document.getElementById('copy-docker-ps-btn')?.addEventListener('click', copyDockerPsCommand);
 document.getElementById('ai-preview-btn')?.addEventListener('click', handleAiPreview);
 document.getElementById('ai-add-selected-btn')?.addEventListener('click', handleAiAddSelected);
 
