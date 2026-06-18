@@ -1,16 +1,13 @@
 import asyncio
-import json
-
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Body, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from pymongo.errors import DuplicateKeyError
+from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
 
+from ai.services_ai import AIServicesPreviewRequest, AIServicesPreviewResponse, preview_ai_services
 from dependencies.auth import hash_password, require_admin_user
 from state import get_services_repository, get_users_repository
-from fastapi.responses import JSONResponse
-from fastapi import Body
-from fastapi import Request
-from fastapi import Depends
 
 admin_router = APIRouter(tags=["admin"])
 templates = Jinja2Templates(directory="templates")
@@ -79,6 +76,8 @@ async def create_service(
         await get_services_repository().create_service(name, type, address, description=description, link=final_link)
     except ValueError as exc:
         return await render_admin_console(request, current_user, error=str(exc), status_code=400)
+    except DuplicateKeyError:
+        return await render_admin_console(request, current_user, error="Service name already exists.", status_code=400)
 
     return RedirectResponse(url="/admin", status_code=303)
 
@@ -144,3 +143,12 @@ async def import_config(request: Request, current_user=Depends(require_admin_use
 
     message = f"Imported: {created}; Skipped: {skipped}"
     return await render_admin_console(request, current_user, error=message, status_code=200)
+
+
+@admin_router.post("/admin/services/ai/preview", response_class=JSONResponse, response_model=AIServicesPreviewResponse)
+async def preview_ai_services_route(
+    payload: AIServicesPreviewRequest = Body(...),
+    current_user=Depends(require_admin_user),
+):
+    existing_services = await get_services_repository().load_services()
+    return await preview_ai_services(existing_services, payload.docker_ps_text)

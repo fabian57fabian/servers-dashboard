@@ -191,6 +191,45 @@
                 </div>
             </article>
         </section>
+
+        <article class="panel" style="margin-top: 1rem;">
+            <p class="eyebrow">AI services</p>
+            <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Generate services from docker ps</h2>
+            <p class="subtitle" style="margin-bottom: 1rem;">Paste the multiline output of <strong>docker ps</strong>, review the proposed services, then add the ones you want.</p>
+
+            <div class="field">
+                <label for="ai-docker-ps-input">docker ps output</label>
+                <textarea id="ai-docker-ps-input" placeholder="Paste the full docker ps output here" style="width:100%; min-height: 180px;"></textarea>
+            </div>
+
+            <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; margin-bottom: 1rem;">
+                <button type="button" id="ai-preview-btn" class="btn btn-primary">Preview AI services</button>
+                <span id="ai-preview-status" class="muted"></span>
+            </div>
+
+            <div id="ai-services-preview-wrap" style="display:none;">
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Add</th>
+                                <th>Name</th>
+                                <th>Type</th>
+                                <th>Address</th>
+                                <th>Description</th>
+                                <th>Link</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ai-services-preview-body"></tbody>
+                    </table>
+                </div>
+
+                <div style="display:flex; gap:0.75rem; align-items:center; flex-wrap:wrap; margin-top: 1rem;">
+                    <button type="button" id="ai-add-selected-btn" class="btn btn-primary" disabled>Add selected</button>
+                    <span id="ai-add-status" class="muted"></span>
+                </div>
+            </div>
+        </article>
     </div>
 
     <div id="tab-export" class="tab-panel" role="tabpanel" aria-labelledby="tab-export-button">
@@ -276,6 +315,193 @@ function toggleLinkField() {
     button.textContent = 'Show link';
 }
 
+const aiState = {
+    services: [],
+};
+
+function setAiStatus(message, target = 'ai-preview-status') {
+    const status = document.getElementById(target);
+    if (!status) { return; }
+    status.textContent = message || '';
+}
+
+function renderAiPreview(services) {
+    const wrap = document.getElementById('ai-services-preview-wrap');
+    const body = document.getElementById('ai-services-preview-body');
+    const addButton = document.getElementById('ai-add-selected-btn');
+
+    if (!wrap || !body || !addButton) { return; }
+
+    body.innerHTML = '';
+    aiState.services = Array.isArray(services) ? services : [];
+
+    if (!aiState.services.length) {
+        wrap.style.display = 'none';
+        addButton.disabled = true;
+        setAiStatus('No new services found.');
+        return;
+    }
+
+    aiState.services.forEach((service, index) => {
+        const row = document.createElement('tr');
+
+        const addCell = document.createElement('td');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.dataset.aiIndex = String(index);
+        checkbox.checked = true;
+        addCell.appendChild(checkbox);
+
+        const nameCell = document.createElement('td');
+        const nameValue = document.createElement('div');
+        nameValue.style.fontWeight = '600';
+        nameValue.textContent = service.name || '';
+        nameCell.appendChild(nameValue);
+
+        const typeCell = document.createElement('td');
+        const typeBadge = document.createElement('span');
+        typeBadge.className = 'role-badge';
+        if (service.type === 'http' || service.type === 'tcp') {
+            typeBadge.classList.add(service.type);
+        }
+        typeBadge.textContent = service.type || '';
+        typeCell.appendChild(typeBadge);
+
+        const addressCell = document.createElement('td');
+        addressCell.className = 'muted';
+        addressCell.style.wordBreak = 'break-word';
+        addressCell.textContent = service.address || '';
+
+        const descriptionCell = document.createElement('td');
+        descriptionCell.className = 'muted';
+        descriptionCell.style.wordBreak = 'break-word';
+        descriptionCell.textContent = service.description || '';
+
+        const linkCell = document.createElement('td');
+        linkCell.className = 'muted';
+        linkCell.style.wordBreak = 'break-word';
+        linkCell.textContent = service.link || '';
+
+        row.appendChild(addCell);
+        row.appendChild(nameCell);
+        row.appendChild(typeCell);
+        row.appendChild(addressCell);
+        row.appendChild(descriptionCell);
+        row.appendChild(linkCell);
+
+        body.appendChild(row);
+    });
+
+    wrap.style.display = 'block';
+    addButton.disabled = false;
+    setAiStatus(`Preview ready: ${aiState.services.length} service(s).`);
+}
+
+async function handleAiPreview() {
+    const input = document.getElementById('ai-docker-ps-input');
+    if (!input) { return; }
+
+    const dockerPsText = input.value.trim();
+    if (!dockerPsText) {
+        setAiStatus('Paste docker ps output first.');
+        return;
+    }
+
+    setAiStatus('Thinking...');
+
+    try {
+        const response = await fetch('/admin/services/ai/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ docker_ps_text: dockerPsText }),
+        });
+
+        if (!response.ok) {
+            const text = await response.text();
+            setAiStatus(`Preview failed: ${text}`);
+            renderAiPreview([]);
+            return;
+        }
+
+        const payload = await response.json();
+        renderAiPreview(payload.services || []);
+    } catch (error) {
+        setAiStatus(`Network error: ${error}`);
+        renderAiPreview([]);
+    }
+}
+
+async function createServiceFromAi(service) {
+    const formData = new FormData();
+    formData.set('name', service.name || '');
+    formData.set('type', service.type || 'http');
+    formData.set('address', service.address || '');
+    formData.set('description', service.description || '');
+    formData.set('link', service.link || '');
+
+    const response = await fetch('/admin/services', {
+        method: 'POST',
+        body: formData,
+    });
+
+    return response.ok;
+}
+
+async function handleAiAddSelected() {
+    const addButton = document.getElementById('ai-add-selected-btn');
+    const status = document.getElementById('ai-add-status');
+    const checkboxes = document.querySelectorAll('#ai-services-preview-body input[type="checkbox"]');
+
+    if (!addButton || !status) { return; }
+
+    const selectedServices = [];
+    checkboxes.forEach((checkbox) => {
+        if (checkbox.checked) {
+            const index = Number(checkbox.dataset.aiIndex);
+            if (Number.isFinite(index) && aiState.services[index]) {
+                selectedServices.push(aiState.services[index]);
+            }
+        }
+    });
+
+    if (!selectedServices.length) {
+        status.textContent = 'Select at least one service.';
+        return;
+    }
+
+    addButton.disabled = true;
+    status.textContent = 'Adding selected services...';
+
+    let created = 0;
+    let skipped = 0;
+    const failures = [];
+
+    for (const service of selectedServices) {
+        try {
+            const success = await createServiceFromAi(service);
+            if (success) {
+                created += 1;
+            } else {
+                skipped += 1;
+                failures.push(service.name || 'unknown');
+            }
+        } catch (error) {
+            skipped += 1;
+            failures.push(service.name || 'unknown');
+        }
+    }
+
+    addButton.disabled = false;
+
+    if (!skipped) {
+        status.textContent = `Added ${created} service(s). Refreshing...`;
+        window.location.reload();
+        return;
+    }
+
+    status.textContent = `Added ${created}; skipped ${skipped}. ${failures.length ? `Failed: ${failures.join(', ')}` : ''}`;
+}
+
 document.querySelectorAll('.tab-button').forEach((button) => {
     button.addEventListener('click', () => {
         setActiveTab(button.dataset.tabTarget || 'users');
@@ -283,6 +509,8 @@ document.querySelectorAll('.tab-button').forEach((button) => {
 });
 
 document.getElementById('toggle-link-btn')?.addEventListener('click', toggleLinkField);
+document.getElementById('ai-preview-btn')?.addEventListener('click', handleAiPreview);
+document.getElementById('ai-add-selected-btn')?.addEventListener('click', handleAiAddSelected);
 
 const requestedTab = new URLSearchParams(window.location.search).get('tab') || 'users';
 const validTabs = new Set(['users', 'services', 'export']);
