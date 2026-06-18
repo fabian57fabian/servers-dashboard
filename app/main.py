@@ -1,4 +1,5 @@
 import os
+from dotenv import load_dotenv
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler as default_http_exception_handler
@@ -14,6 +15,8 @@ from routers.admin import admin_router
 from routers.auth import auth_router
 from routers.services import services_router
 from state import set_services_repository, set_users_repository
+
+load_dotenv()  # Load environment variables from .env file
 
 app = FastAPI(title="Service Dashboard")
 templates = Jinja2Templates(directory="templates")
