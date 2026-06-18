@@ -2,6 +2,7 @@ import asyncio
 from uuid import uuid4
 
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.errors import DuplicateKeyError
 
 
 class ServicesRepository:
@@ -50,7 +51,9 @@ class ServicesRepository:
 
     async def initialize(self):
         await self.wait_for_ready()
+        # Ensure unique constraints for stable import/export and deduplication by name
         await self.collection.create_index("id", unique=True)
+        await self.collection.create_index("name", unique=True)
 
     async def load_services(self):
         services = []
@@ -89,6 +92,13 @@ class ServicesRepository:
         }
         await self.collection.insert_one(doc)
         return self._clean_service(doc)
+
+    async def find_by_name(self, name: str):
+        normalized_name = self._normalize_text(name)
+        if not normalized_name:
+            return None
+        doc = await self.collection.find_one({"name": normalized_name})
+        return self._clean_service(doc) if doc else None
 
     async def update_service_description(self, service_id, description):
         return await self.collection.update_one(

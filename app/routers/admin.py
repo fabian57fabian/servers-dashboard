@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -6,6 +7,10 @@ from fastapi.templating import Jinja2Templates
 
 from dependencies.auth import hash_password, require_admin_user
 from state import get_services_repository, get_users_repository
+from fastapi.responses import JSONResponse
+from fastapi import Body
+from fastapi import Request
+from fastapi import Depends
 
 admin_router = APIRouter(tags=["admin"])
 templates = Jinja2Templates(directory="templates")
@@ -87,3 +92,51 @@ async def delete_service(
         return await render_admin_console(request, current_user, error="Service not found.", status_code=404)
 
     return RedirectResponse(url="/admin", status_code=303)
+
+
+@admin_router.get("/admin/export_config", response_class=JSONResponse)
+async def export_config(current_user=Depends(require_admin_user)):
+    services = await get_services_repository().load_services()
+    payload = {"service_count": len(services), "services": services}
+    resp = JSONResponse(content=payload)
+    resp.headers["Content-Disposition"] = "attachment; filename=services_config.json"
+    return resp
+
+
+@admin_router.post("/admin/import_config", response_class=HTMLResponse)
+async def import_config(request: Request, current_user=Depends(require_admin_user)):
+    # Accept JSON payload in request body: {"services": [ {name, type, address, description, link}, ... ]}
+    try:
+        payload = await request.json()
+    except Exception:
+        return await render_admin_console(request, current_user, error="Invalid JSON payload.", status_code=400)
+
+    services_to_import = payload.get("services", []) if isinstance(payload, dict) else []
+    repo = get_services_repository()
+    created = 0
+    skipped = 0
+    for svc in services_to_import:
+        name = (svc.get("name") or "").strip()
+        if not name:
+            skipped += 1
+            continue
+        existing = await repo.find_by_name(name)
+        if existing:
+            skipped += 1
+            continue
+        try:
+            await repo.create_service(
+                svc.get("name"),
+                svc.get("type"),
+                svc.get("address"),
+                description=svc.get("description", ""),
+                link=svc.get("link", ""),
+            )
+            created += 1
+        except ValueError:
+            # Validation error for a single item; skip and continue
+            skipped += 1
+            continue
+
+    message = f"Imported: {created}; Skipped: {skipped}"
+    return await render_admin_console(request, current_user, error=message, status_code=200)
