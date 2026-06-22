@@ -30,8 +30,4 @@ docker compose build $SERVICE_NAME
 echo "🔄 Restarting container..."
 docker compose up -d --no-deps $SERVICE_NAME
 
-# 5. Clean up old, unused Docker images to save disk space
-echo "🧹 Cleaning up dangling Docker images..."
-docker image prune -f
-
 echo "✅ Deployment completed successfully!"
