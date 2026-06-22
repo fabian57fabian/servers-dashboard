@@ -24,6 +24,7 @@ class ServicesRepository:
             "address": doc.get("address", ""),
             "description": doc.get("description", ""),
             "link": doc.get("link", ""),
+            "tags": doc.get("tags", []),
         }
 
     @staticmethod
@@ -70,12 +71,13 @@ class ServicesRepository:
         doc = await self.collection.find_one({"id": service_id})
         return self._clean_service(doc) if doc else None
 
-    async def create_service(self, name, service_type, address, description="", link=""):
+    async def create_service(self, name, service_type, address, description="", link="", tags=None):
         normalized_name = self._normalize_text(name)
         normalized_address = self._normalize_text(address)
         normalized_description = self._normalize_text(description)
         normalized_link = self._normalize_text(link)
         normalized_type = self._normalize_service_type(service_type)
+        normalized_tags = tags if tags is not None else []
 
         if not normalized_name:
             raise ValueError("Service name is required")
@@ -89,6 +91,7 @@ class ServicesRepository:
             "address": normalized_address,
             "description": normalized_description,
             "link": normalized_link,
+            "tags": normalized_tags,
         }
         await self.collection.insert_one(doc)
         return self._clean_service(doc)
@@ -101,12 +104,14 @@ class ServicesRepository:
         address,
         description="",
         link="",
+        tags=None,
     ):
         normalized_name = self._normalize_text(name)
         normalized_address = self._normalize_text(address)
         normalized_description = self._normalize_text(description)
         normalized_link = self._normalize_text(link)
         normalized_type = self._normalize_service_type(service_type)
+        normalized_tags = tags if tags is not None else []
 
         if not normalized_name:
             raise ValueError("Service name is required")
@@ -122,6 +127,7 @@ class ServicesRepository:
                     "address": normalized_address,
                     "description": normalized_description,
                     "link": normalized_link,
+                    "tags": normalized_tags,
                 }
             },
         )

@@ -2,8 +2,8 @@ import socket
 
 import httpx
 import markdown
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Body, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from pymongo.errors import DuplicateKeyError
 
@@ -60,9 +60,12 @@ async def edit_service_post(
     address: str = Form(...),
     description: str = Form(""),
     link: str = Form(""),
+    tags: str | None = Form(None),
     current_user=Depends(require_admin_user),
 ):
     try:
+        # Parse tags from comma-separated string if provided
+        parsed_tags = [] if tags is None else [t.strip() for t in tags.split(",") if t.strip()]
         result = await get_services_repository().update_service(
             service_id,
             name,
@@ -70,6 +73,7 @@ async def edit_service_post(
             address,
             description,
             link,
+            parsed_tags,
         )
     except ValueError as exc:
         return templates.TemplateResponse(
@@ -83,6 +87,7 @@ async def edit_service_post(
                     "address": address,
                     "description": description,
                     "link": link,
+                    "tags": parsed_tags if 'parsed_tags' in locals() else [],
                 },
                 "current_user": current_user,
                 "error": str(exc),
@@ -101,6 +106,7 @@ async def edit_service_post(
                     "address": address,
                     "description": description,
                     "link": link,
+                    "tags": parsed_tags if 'parsed_tags' in locals() else [],
                 },
                 "current_user": current_user,
                 "error": "Service name already exists.",
@@ -138,3 +144,45 @@ async def check_status(service_id: str, current_user=Depends(require_authenticat
         is_up = False
 
     return {"id": service_id, "status": "up" if is_up else "down"}
+
+
+@services_router.get("/tags")
+async def get_tags(current_user=Depends(require_authenticated_user)):
+    # Return a deduplicated, sorted list of tags across all services
+    services = await get_services_repository().load_services()
+    tag_set = set()
+    for svc in services:
+        for t in svc.get("tags", []) or []:
+            tag_set.add(t)
+    return {"tags": sorted(tag_set)}
+
+
+@services_router.patch("/api/services/{service_id}/tags")
+async def update_service_tags(
+    service_id: str,
+    tags_data: dict = Body(...),
+    current_user=Depends(require_authenticated_user),
+):
+    # Expect body: {"tags": ["tag1", "tag2"]}
+    tags = tags_data.get("tags", [])
+    if not isinstance(tags, list):
+        raise HTTPException(status_code=400, detail="tags must be a list")
+    
+    # Deduplicate and trim whitespace
+    cleaned_tags = list(set([t.strip() for t in tags if isinstance(t, str) and t.strip()]))
+    
+    # Get current service to check existence
+    service = await get_services_repository().get_service(service_id)
+    if not service:
+        raise HTTPException(status_code=404, detail="Service not found")
+    
+    # Update tags in Mongo directly
+    result = await get_services_repository().collection.update_one(
+        {"id": service_id},
+        {"$set": {"tags": cleaned_tags}},
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Service not found")
+    
+    return {"id": service_id, "tags": cleaned_tags}

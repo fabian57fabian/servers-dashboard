@@ -44,8 +44,17 @@
                 <span class="status-badge pending" id="badge-{{ service.id }}">checking</span>
             </div>
 
+            <div id="tags-{{ service.id }}" style="display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.75rem; min-height: 1.5rem;">
+                <!-- Tags rendered here by JS -->
+            </div>
+
             <div class="markdown" style="margin-bottom: 1.25rem;">
                 {{ service.description_html | safe }}
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+                <input type="text" id="tag-input-{{ service.id }}" placeholder="Add tag..." class="tag-input" style="flex: 1; padding: 0.4rem 0.6rem; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; background: rgba(255,255,255,0.05); color: inherit; font-size: 0.9rem;">
+                <button class="btn btn-primary" style="padding: 0.4rem 0.8rem; font-size: 0.9rem;" onclick="addTagToService('{{ service.id }}'); return false;">Add</button>
             </div>
 
             <div class="actions-row" style="margin-top: auto;">
@@ -65,9 +74,92 @@
 
 {% block scripts %}
 <script>
+    const GOOGLE_COLORS = ["#4285F4", "#DB4437", "#F4B400", "#0F9D58", "#AB47BC", "#00ACC1", "#F26522", "#1A73E8"];
+    
+    function getColorForTag(tag) {
+        let hash = 0;
+        for (let i = 0; i < tag.length; i++) {
+            hash = ((hash << 5) - hash) + tag.charCodeAt(i);
+            hash |= 0;
+        }
+        return GOOGLE_COLORS[Math.abs(hash) % GOOGLE_COLORS.length];
+    }
+    
+    function renderTagChip(tag, serviceId) {
+        const color = getColorForTag(tag);
+        const escapedTag = tag.replace(/'/g, "\\'");
+        return `<span class="chip tag-chip" style="background-color: ${color}; color: white; padding: 4px 8px; border-radius: 999px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">${tag}<button type="button" class="tag-remove-btn" style="background: none; border: none; color: white; cursor: pointer; padding: 0; font-size: 16px; line-height: 1;" onclick="removeTagFromService('${serviceId}', '${escapedTag}'); return false;" title="Remove tag">×</button></span>`;
+    }
+    
+    async function renderTags(serviceId, tags) {
+        const container = document.getElementById(`tags-${serviceId}`);
+        if (!container) return;
+        container.innerHTML = tags.map(tag => renderTagChip(tag, serviceId)).join('');
+    }
+    
+    async function addTagToService(serviceId) {
+        const inputElement = document.getElementById(`tag-input-${serviceId}`);
+        const tagText = inputElement.value.trim();
+        if (!tagText) return;
+        
+        const tagContainer = document.getElementById(`tags-${serviceId}`);
+        const currentTags = Array.from(tagContainer.querySelectorAll('.tag-chip')).map(el => {
+            return el.textContent.replace('×', '').trim();
+        });
+        
+        if (!currentTags.includes(tagText)) {
+            currentTags.push(tagText);
+        }
+        
+        try {
+            const response = await fetch(`/api/services/${serviceId}/tags`, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({tags: currentTags})
+            });
+            if (response.ok) {
+                const data = await response.json();
+                await renderTags(serviceId, data.tags);
+                inputElement.value = '';
+            } else {
+                alert('Failed to add tag');
+            }
+        } catch (error) {
+            console.error('Error adding tag:', error);
+            alert('Error adding tag');
+        }
+    }
+    
+    async function removeTagFromService(serviceId, tag) {
+        const tagContainer = document.getElementById(`tags-${serviceId}`);
+        const currentTags = Array.from(tagContainer.querySelectorAll('.tag-chip')).map(el => {
+            return el.textContent.replace('×', '').trim();
+        }).filter(t => t !== tag);
+        
+        try {
+            const response = await fetch(`/api/services/${serviceId}/tags`, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({tags: currentTags})
+            });
+            if (response.ok) {
+                const data = await response.json();
+                await renderTags(serviceId, data.tags);
+            } else {
+                alert('Failed to remove tag');
+            }
+        } catch (error) {
+            console.error('Error removing tag:', error);
+            alert('Error removing tag');
+        }
+    }
+    
     document.addEventListener("DOMContentLoaded", function() {
         const services = {{ services | tojson | safe }};
+        
         services.forEach(service => {
+            renderTags(service.id, service.tags || []);
+            
             fetch(`/api/status/${service.id}`)
                 .then(response => {
                     if (!response.ok) {
@@ -91,6 +183,16 @@
                     badge.textContent = "error";
                     badge.className = "status-badge error";
                 });
+        });
+        
+        // Allow Enter key to add tags
+        document.querySelectorAll('.tag-input').forEach(input => {
+            input.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    const serviceId = this.id.replace('tag-input-', '');
+                    addTagToService(serviceId);
+                }
+            });
         });
     });
 </script>

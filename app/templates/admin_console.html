@@ -154,6 +154,12 @@
                         <input type="url" name="link" id="service-link" placeholder="https://example.com">
                     </div>
 
+                    <div class="field">
+                        <label for="service-tags">Tags (comma separated)</label>
+                        <input type="text" name="tags" id="service-tags" placeholder="e.g. prod, api, critical">
+                        <p class="hint">Optional. Separated by commas.</p>
+                    </div>
+
                     <button type="submit" class="btn btn-primary">Create service</button>
                 </form>
             </article>
@@ -251,7 +257,7 @@
             <article class="panel" style="grid-column: 1 / span 2;">
                 <p class="eyebrow">Export / Import</p>
                 <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Export / Import Services</h2>
-                <p class="subtitle" style="margin-bottom: 0.75rem;">Export current services to JSON and import new/updated configurations. Duplicates by name are skipped on import.</p>
+                <p class="subtitle" style="margin-bottom: 0.75rem;">Export current services to JSON and import new/updated configurations. Includes tags, descriptions, and metadata. Duplicates by name are skipped on import.</p>
 
                 <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 0.5rem;">
                     <a href="/admin/export_config" class="btn btn-secondary">Export Services Config</a>
@@ -259,7 +265,7 @@
 
                 <div class="field" style="margin-top: 0.5rem;">
                     <label for="import-config-json">Import JSON</label>
-                    <textarea id="import-config-json" placeholder='{"services":[{"name":"New Service","type":"http","address":"https://example.com","description":"","link":""}]}' style="width:100%; height: 140px;"></textarea>
+                    <textarea id="import-config-json" placeholder='{"services":[{"name":"New Service","type":"http","address":"https://example.com","description":"","link":"","tags":["prod","api"]}]}' style="width:100%; height: 140px;"></textarea>
                 </div>
                 <button type="button" class="btn btn-primary" onclick="handleImportConfig()" style="margin-top:0.5rem;">Import</button>
             </article>

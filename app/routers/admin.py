@@ -68,12 +68,15 @@ async def create_service(
     address: str = Form(...),
     description: str = Form(""),
     link: str | None = Form(None),
+    tags: str | None = Form(None),
     current_user=Depends(require_admin_user),
 ):
     try:
         # If link not provided, fallback to address
         final_link = (link or address).strip()
-        await get_services_repository().create_service(name, type, address, description=description, link=final_link)
+        # Parse tags from comma-separated string
+        parsed_tags = [] if tags is None else [t.strip() for t in tags.split(",") if t.strip()]
+        await get_services_repository().create_service(name, type, address, description=description, link=final_link, tags=parsed_tags)
     except ValueError as exc:
         return await render_admin_console(request, current_user, error=str(exc), status_code=400)
     except DuplicateKeyError:
@@ -128,12 +131,21 @@ async def import_config(request: Request, current_user=Depends(require_admin_use
         try:
             # If link is missing, default to address for imported services as well
             link_value = svc.get("link") or svc.get("address") or ""
+            # Parse tags from import payload (can be list or comma-separated string)
+            tags_from_import = svc.get("tags", [])
+            if isinstance(tags_from_import, str):
+                parsed_tags = [t.strip() for t in tags_from_import.split(",") if t.strip()]
+            elif isinstance(tags_from_import, list):
+                parsed_tags = tags_from_import
+            else:
+                parsed_tags = []
             await repo.create_service(
                 svc.get("name"),
                 svc.get("type"),
                 svc.get("address"),
                 description=svc.get("description", ""),
                 link=link_value,
+                tags=parsed_tags,
             )
             created += 1
         except ValueError:
