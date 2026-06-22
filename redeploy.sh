@@ -6,7 +6,7 @@ set -e
 # --- CONFIGURATION ---
 APP_DIR="./"
 BRANCH="main"
-SERVICE_NAME="fab-dashboard"
+SERVICE_NAME="servers-dashboard"
 # ---------------------
 
 echo "🚀 Starting deployment for $SERVICE_NAME..."

@@ -92,10 +92,10 @@ The dashboard now includes session-based login, role-based access, and an admin 
 
 ## 🛠️ Configuration (Adding Services)
 
-Services are saved in MongoDB, in the `fab_dashboard.services` collection by default. The app seeds the collection with two starter services on the first run. 💾
+Services are saved in MongoDB, in the `servers_dashboard.services` collection by default. The app seeds the collection with two starter services on the first run. 💾
 If an old `app/data/services.json` file is present, the app imports it once on startup and renames it to `services.json.migrated` so it is not reused again.
 
-The users collection lives in `fab_dashboard.users`. On first start, the app creates an initial admin account from the environment variables below if the collection is empty.
+The users collection lives in `servers_dashboard.users`. On first start, the app creates an initial admin account from the environment variables below if the collection is empty.
 
 ### Service Type Examples:
 

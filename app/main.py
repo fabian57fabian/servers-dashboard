@@ -18,7 +18,7 @@ from state import set_services_repository, set_users_repository
 
 load_dotenv()  # Load environment variables from .env file
 
-app = FastAPI(title="Service Dashboard")
+app = FastAPI(title="Services Dashboard")
 templates = Jinja2Templates(directory="templates")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -35,7 +35,7 @@ users_repository: UsersRepository | None = None
 app.add_middleware(
     SessionMiddleware,
     secret_key=SESSION_SECRET_KEY,
-    session_cookie="fab_dashboard_session",
+    session_cookie="servers_dashboard_session",
     same_site="lax",
     https_only=False,
 )

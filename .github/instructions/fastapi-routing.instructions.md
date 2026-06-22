@@ -1,5 +1,5 @@
 ---
-description: "FastAPI route organization, session auth, and admin/user router conventions for fab-dashboard."
+description: "FastAPI route organization, session auth, and admin/user router conventions for servers-dashboard."
 applyTo: "app/**/*.py"
 ---
 

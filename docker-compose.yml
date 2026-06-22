@@ -1,7 +1,7 @@
 services:
-  fab-dashboard:
+  servers-dashboard:
     build: .
-    container_name: fab_dashboard
+    container_name: servers_dashboard
     depends_on:
       - mongo
     environment:
@@ -18,7 +18,7 @@ services:
 
   mongo:
     image: mongo:8.2.3
-    container_name: fab_dashboard_mongo
+    container_name: servers_dashboard_mongo
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGODB_USERNAME}

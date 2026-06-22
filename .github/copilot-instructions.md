@@ -1,6 +1,6 @@
-# AI Coding Agent Instructions - Fab Dashboard
+# AI Coding Agent Instructions - Servers Dashboard
 
-This guide provides essential context and conventions for AI agents working on the Fab Dashboard.
+This guide provides essential context and conventions for AI agents working on the Servers Dashboard.
 
 ## 🚀 Build and Run
 
@@ -26,7 +26,7 @@ Access the dashboard at http://localhost:8000.
 
 - **Backend:** [FastAPI](https://fastapi.tiangolo.com/) (Python 3.11).
 - **Frontend:** Jinja2 SSR with custom CSS variables (Gemini-themed).
-- **Persistence:** MongoDB via Motor. The default collection is `fab_dashboard.services`.
+- **Persistence:** MongoDB via Motor. The default collection is `servers_dashboard.services`.
 - **Networking:** `httpx` for async HTTP checks, `socket` for TCP checks.
 
 ## 📁 Key Directories and Files
