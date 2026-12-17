@@ -4,6 +4,7 @@ import os
 from typing import Literal
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
 from fastmcp.server.auth import AccessToken, TokenVerifier
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
@@ -92,6 +93,48 @@ def build_mcp() -> FastMCP:
             except DuplicateKeyError:
                 errors.append({"name": service.name, "error": "Service name already exists"})
         return {"created": created, "errors": errors}
+
+    @mcp.tool
+    async def edit_service(
+        service_id: str,
+        name: str | None = None,
+        type: Literal["http", "tcp"] | None = None,
+        address: str | None = None,
+        description: str | None = None,
+        link: str | None = None,
+        tags: list[str] | None = None,
+    ) -> dict:
+        """Edit one service identified by its id (see list_services).
+        Only the provided fields are changed; `tags`, if provided, replaces all existing tags."""
+        repository = get_services_repository()
+        current = await repository.get_service(service_id)
+        if current is None:
+            raise ToolError(f"Service '{service_id}' not found")
+
+        updated = {
+            "name": current["name"] if name is None else name,
+            "type": current["type"] if type is None else type,
+            "address": current["address"] if address is None else address,
+            "description": current["description"] if description is None else description,
+            "link": current["link"] if link is None else link,
+            "tags": current["tags"] if tags is None else _clean_tags(tags),
+        }
+        try:
+            _validate_address(updated["type"], updated["address"])
+            await repository.update_service(
+                service_id,
+                updated["name"],
+                updated["type"],
+                updated["address"],
+                updated["description"],
+                updated["link"],
+                updated["tags"],
+            )
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        except DuplicateKeyError as exc:
+            raise ToolError("Service name already exists") from exc
+        return await repository.get_service(service_id)
 
     return mcp
 

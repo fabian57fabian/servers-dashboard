@@ -147,6 +147,7 @@ When `MCP_API_KEY` is set, a [FastMCP](https://gofastmcp.com) server is exposed 
 Tools:
 - `list_services(tag?)` - returns all services, optionally filtered by tag.
 - `add_services(services)` - adds a list of services (`name`, `address`, and optional `type` (`http`/`tcp`), `description`, `link`, `tags`). Each item is created independently; the result contains `created` and `errors` (duplicate name, invalid TCP `HOST:PORT`, ...).
+- `edit_service(service_id, ...)` - edits one service by id; only the provided fields (`name`, `type`, `address`, `description`, `link`, `tags`) change, and `tags` replaces the existing list.
 
 Example client config: `{"url": "http://localhost:9008/mcp", "headers": {"Authorization": "Bearer <MCP_API_KEY>"}}`
 
