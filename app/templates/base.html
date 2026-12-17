@@ -43,6 +43,10 @@
             --shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
         }
 
+        [hidden] {
+            display: none !important;
+        }
+
         * {
             box-sizing: border-box;
         }
@@ -419,6 +423,99 @@
             100% {
                 transform: translateX(100%);
             }
+        }
+
+        .filters-panel {
+            margin-bottom: 1rem;
+        }
+
+        .filters-summary {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem 1.4rem;
+            cursor: pointer;
+            list-style: none;
+            border-radius: 28px;
+        }
+
+        .filters-summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .filters-summary:focus-visible {
+            outline: 2px solid rgba(66, 133, 244, 0.45);
+            outline-offset: 2px;
+        }
+
+        .filters-chevron {
+            margin-left: auto;
+            color: var(--text-muted);
+            transition: transform 300ms ease-in-out;
+        }
+
+        .filters-panel[open] .filters-chevron {
+            transform: rotate(180deg);
+        }
+
+        .filters-body {
+            display: grid;
+            gap: 0.9rem;
+            padding: 0 1.4rem 1.25rem;
+        }
+
+        .filters-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .filters-clear {
+            padding: 0.5rem 0.9rem;
+            font-size: 0.85rem;
+            border-radius: 999px;
+        }
+
+        .filter-tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .filter-tag {
+            width: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.45rem 0.85rem;
+            border-radius: 999px;
+            font-size: 0.84rem;
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--tag-color, var(--border-strong));
+        }
+
+        .filter-tag:hover {
+            background: rgba(255, 255, 255, 0.06);
+            transform: translateY(-1px);
+        }
+
+        .filter-tag[aria-pressed="true"] {
+            color: #fff;
+            background: var(--tag-color, var(--surface-3));
+        }
+
+        .filter-tag-count {
+            font-size: 0.75rem;
+            opacity: 0.75;
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: default;
+            transform: none;
         }
 
         @media (max-width: 960px) {

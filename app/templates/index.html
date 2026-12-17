@@ -33,9 +33,24 @@
         <p class="subtitle" style="margin-top: 0.5rem;">Add services to the MongoDB collection to populate this dashboard. Once they exist, the cards below will show their status and documentation.</p>
     </div>
     {% else %}
-    <div class="grid three-col">
+    <details class="surface filters-panel" id="tag-filters">
+        <summary class="filters-summary">
+            <span class="section-title">Filters</span>
+            <span class="chip" id="filters-count" hidden>0</span>
+            <span class="filters-chevron" aria-hidden="true">▾</span>
+        </summary>
+        <div class="filters-body">
+            <div class="filters-header">
+                <p class="muted" style="margin: 0;">Select one or more tags to show services that have at least one of them.</p>
+                <button type="button" class="btn btn-secondary filters-clear" id="filters-clear" disabled>Clear all</button>
+            </div>
+            <div id="tag-filter-list" class="filter-tag-list"></div>
+        </div>
+    </details>
+
+    <div class="grid three-col" id="services-grid">
         {% for service in services %}
-        <article class="card" id="service-{{ service.id }}">
+        <article class="card" id="service-{{ service.id }}" data-service-id="{{ service.id }}">
             <div style="display:flex; justify-content:space-between; gap:0.75rem; align-items:flex-start; margin-bottom: 1rem;">
                 <div style="min-width: 0;">
                     <p class="eyebrow" style="margin-bottom: 0.35rem;">{{ service.type }}</p>
@@ -69,6 +84,7 @@
         </article>
         {% endfor %}
     </div>
+    <p id="filter-empty" class="empty-state muted" hidden>No services match the selected tags.</p>
     {% endif %}
 </section>
 {% endblock %}
@@ -92,7 +108,86 @@
         return `<span class="chip tag-chip" style="background-color: ${color}; color: white; padding: 4px 8px; border-radius: 999px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;">${tag}<button type="button" class="tag-remove-btn" style="background: none; border: none; color: white; cursor: pointer; padding: 0; font-size: 16px; line-height: 1;" onclick="removeTagFromService('${serviceId}', '${escapedTag}'); return false;" title="Remove tag">×</button></span>`;
     }
     
+    const serviceTags = {};
+    const activeTagFilters = new Set();
+
+    function renderTagFilters() {
+        const list = document.getElementById('tag-filter-list');
+        if (!list) return;
+
+        const counts = new Map();
+        Object.values(serviceTags).forEach(tags => {
+            new Set(tags).forEach(tag => counts.set(tag, (counts.get(tag) || 0) + 1));
+        });
+        // Drop selections for tags that no longer exist on any service
+        activeTagFilters.forEach(tag => {
+            if (!counts.has(tag)) activeTagFilters.delete(tag);
+        });
+
+        list.replaceChildren();
+        if (counts.size === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'muted';
+            empty.style.margin = '0';
+            empty.textContent = 'No tags yet. Add tags to a service to filter by them.';
+            list.appendChild(empty);
+        }
+        [...counts.keys()].sort((a, b) => a.localeCompare(b)).forEach(tag => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'filter-tag';
+            button.dataset.tag = tag;
+            button.style.setProperty('--tag-color', getColorForTag(tag));
+            button.textContent = tag;
+
+            const count = document.createElement('span');
+            count.className = 'filter-tag-count';
+            count.textContent = counts.get(tag);
+            button.appendChild(count);
+
+            button.addEventListener('click', () => {
+                if (activeTagFilters.has(tag)) {
+                    activeTagFilters.delete(tag);
+                } else {
+                    activeTagFilters.add(tag);
+                }
+                applyTagFilters();
+            });
+            list.appendChild(button);
+        });
+        applyTagFilters();
+    }
+
+    function applyTagFilters() {
+        let visible = 0;
+        document.querySelectorAll('[data-service-id]').forEach(card => {
+            const tags = serviceTags[card.dataset.serviceId] || [];
+            const matches = activeTagFilters.size === 0 || tags.some(tag => activeTagFilters.has(tag));
+            card.hidden = !matches;
+            if (matches) visible++;
+        });
+
+        document.querySelectorAll('.filter-tag').forEach(button => {
+            button.setAttribute('aria-pressed', String(activeTagFilters.has(button.dataset.tag)));
+        });
+
+        const selectedCount = activeTagFilters.size;
+        const countBadge = document.getElementById('filters-count');
+        countBadge.hidden = selectedCount === 0;
+        countBadge.textContent = selectedCount;
+        document.getElementById('filters-clear').disabled = selectedCount === 0;
+        document.getElementById('filter-empty').hidden = visible > 0;
+    }
+
+    document.getElementById('filters-clear')?.addEventListener('click', () => {
+        activeTagFilters.clear();
+        applyTagFilters();
+    });
+
     async function renderTags(serviceId, tags) {
+        serviceTags[serviceId] = tags;
+        renderTagFilters();
+
         const container = document.getElementById(`tags-${serviceId}`);
         if (!container) return;
         container.innerHTML = tags.map(tag => renderTagChip(tag, serviceId)).join('');
