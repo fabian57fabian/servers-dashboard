@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 
 from fastapi import FastAPI, HTTPException, Request
@@ -9,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from dependencies.auth import hash_password
+from mcp_server import build_mcp_app
 from repositories.services_repository import ServicesRepository
 from repositories.users_repository import UsersRepository
 from routers.admin import admin_router
@@ -18,7 +20,23 @@ from state import set_services_repository, set_users_repository
 
 load_dotenv()  # Load environment variables from .env file
 
-app = FastAPI(title="Services Dashboard")
+mcp_app = build_mcp_app()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await startup_event()
+    try:
+        if mcp_app is None:
+            yield
+        else:
+            async with mcp_app.lifespan(mcp_app):
+                yield
+    finally:
+        await shutdown_event()
+
+
+app = FastAPI(title="Services Dashboard", lifespan=lifespan)
 templates = Jinja2Templates(directory="templates")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -43,6 +61,9 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(services_router)
 app.include_router(admin_router)
+if mcp_app is not None:
+    # Mounted last so the dashboard routes take precedence; MCP is served at /mcp
+    app.mount("/", mcp_app)
 
 
 def get_repository():
@@ -67,7 +88,6 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
 
     return await default_http_exception_handler(request, exc)
 
-@app.on_event("startup")
 async def startup_event():
     global repository, users_repository
     repository = ServicesRepository(MONGODB_URI, MONGODB_DB)
@@ -84,7 +104,6 @@ async def startup_event():
             role=INITIAL_ADMIN_ROLE,
         )
 
-@app.on_event("shutdown")
 async def shutdown_event():
     if repository is not None:
         repository.close()

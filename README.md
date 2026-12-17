@@ -138,6 +138,17 @@ Use this for services that listen on a specific port (e.g., PostgreSQL, Redis). 
 - `INITIAL_ADMIN_USERNAME` - username for the first admin account.
 - `INITIAL_ADMIN_PASSWORD` - password for the first admin account.
 - `INITIAL_ADMIN_ROLE` - role used for bootstrap, defaults to `admin`.
+- `MCP_API_KEY` - Bearer API key for the MCP server. If empty or unset, the MCP server is disabled.
+
+### MCP Server
+
+When `MCP_API_KEY` is set, a [FastMCP](https://gofastmcp.com) server is exposed over streamable HTTP at `/mcp`. Every request must send `Authorization: Bearer <MCP_API_KEY>`.
+
+Tools:
+- `list_services(tag?)` - returns all services, optionally filtered by tag.
+- `add_services(services)` - adds a list of services (`name`, `address`, and optional `type` (`http`/`tcp`), `description`, `link`, `tags`). Each item is created independently; the result contains `created` and `errors` (duplicate name, invalid TCP `HOST:PORT`, ...).
+
+Example client config: `{"url": "http://localhost:9008/mcp", "headers": {"Authorization": "Bearer <MCP_API_KEY>"}}`
 
 The Docker Compose file provides local defaults so the app starts immediately, but you should override them for real deployments.
 
