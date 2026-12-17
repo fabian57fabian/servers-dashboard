@@ -134,22 +134,32 @@ Use this for services that listen on a specific port (e.g., PostgreSQL, Redis). 
 
 ### Environment Variables
 
-- `SESSION_SECRET_KEY` - secret used to sign the login session cookie.
+- `SECRET_KEY` - **required**, at least 32 characters. Signs the session cookie and keys the hash of MCP API keys. The app refuses to start without it. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing it logs every user out **and invalidates all MCP API keys** (rotate them afterwards). `SESSION_SECRET_KEY` is still read as a deprecated fallback.
+- `COOKIE_SECURE` - set to `true` when served over HTTPS (Secure session cookie and HSTS). Default `false`.
+- `SESSION_MAX_AGE` - session lifetime in seconds. Default `43200` (12 hours).
 - `INITIAL_ADMIN_USERNAME` - username for the first admin account.
-- `INITIAL_ADMIN_PASSWORD` - password for the first admin account.
+- `INITIAL_ADMIN_PASSWORD` - password for the first admin account. Required when no user exists yet; at least 8 characters and not a well-known default (e.g. `admin123`).
 - `INITIAL_ADMIN_ROLE` - role used for bootstrap, defaults to `admin`.
-- `MCP_API_KEY` - Bearer API key for the MCP server. If empty or unset, the MCP server is disabled.
+
+### Security Notes
+
+- All state-changing browser requests (forms and `fetch`) carry a per-session CSRF token; the MCP endpoint uses Bearer auth instead.
+- Responses include security headers (CSP, `X-Frame-Options`, `nosniff`, ...) and admin pages are served with `Cache-Control: no-store`.
+- Login attempts are rate limited (in memory, per process, keyed on client IP and username). Behind a reverse proxy, make sure the proxy forwards the real client address to uvicorn (e.g. `--proxy-headers`).
+- Passwords are hashed with PBKDF2-SHA256 (600k iterations); older hashes are upgraded transparently at login.
 
 ### MCP Server
 
-When `MCP_API_KEY` is set, a [FastMCP](https://gofastmcp.com) server is exposed over streamable HTTP at `/mcp`. Every request must send `Authorization: Bearer <MCP_API_KEY>`.
+A [FastMCP](https://gofastmcp.com) server is exposed over streamable HTTP at `/mcp`. Every request must send `Authorization: Bearer <key>`; without any key it rejects all requests.
+
+API keys are managed by admins in **Admin → MCP**: create, rotate (the old key stops working immediately) and delete. A key is displayed in a pop-up **only once**, when created or rotated. Only a keyed hash (HMAC-SHA256 with a key derived from `SECRET_KEY`) is stored in the `mcp_api_keys` collection, so it can't be shown again.
 
 Tools:
 - `list_services(tag?)` - returns all services, optionally filtered by tag.
 - `add_services(services)` - adds a list of services (`name`, `address`, and optional `type` (`http`/`tcp`), `description`, `link`, `tags`). Each item is created independently; the result contains `created` and `errors` (duplicate name, invalid TCP `HOST:PORT`, ...).
 - `edit_service(service_id, ...)` - edits one service by id; only the provided fields (`name`, `type`, `address`, `description`, `link`, `tags`) change, and `tags` replaces the existing list.
 
-Example client config: `{"url": "http://localhost:9008/mcp", "headers": {"Authorization": "Bearer <MCP_API_KEY>"}}`
+Example client config: `{"url": "http://localhost:9008/mcp", "headers": {"Authorization": "Bearer <key from Admin > MCP>"}}`
 
 The Docker Compose file provides local defaults so the app starts immediately, but you should override them for real deployments.
 

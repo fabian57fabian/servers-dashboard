@@ -12,6 +12,7 @@
     <div class="header-actions">
         <a href="/" class="btn btn-secondary">Dashboard</a>
         <form method="post" action="/logout" style="margin:0; display:flex;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn-secondary">Logout</button>
         </form>
     </div>
@@ -52,6 +53,20 @@
     .tab-panel.is-active {
         display: block;
     }
+
+    #mcp-key-dialog {
+        width: min(36rem, calc(100vw - 2rem));
+        background: var(--surface-1);
+        color: var(--text-main);
+        border: 1px solid var(--border-strong);
+        border-radius: 16px;
+        padding: 1.5rem;
+        box-shadow: var(--shadow);
+    }
+
+    #mcp-key-dialog::backdrop {
+        background: rgba(0, 0, 0, 0.6);
+    }
 </style>
 
 <section class="panel" style="margin-bottom: 1rem;">
@@ -59,6 +74,7 @@
         <button type="button" class="tab-button is-active" role="tab" aria-selected="true" aria-controls="tab-users" id="tab-users-button" data-tab-target="users">Users</button>
         <button type="button" class="tab-button" role="tab" aria-selected="false" aria-controls="tab-services" id="tab-services-button" data-tab-target="services">Services</button>
         <button type="button" class="tab-button" role="tab" aria-selected="false" aria-controls="tab-export" id="tab-export-button" data-tab-target="export">Export</button>
+        <button type="button" class="tab-button" role="tab" aria-selected="false" aria-controls="tab-mcp" id="tab-mcp-button" data-tab-target="mcp">MCP</button>
     </div>
 
     <div id="tab-users" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-users-button">
@@ -69,6 +85,7 @@
                 <p class="subtitle" style="margin-bottom: 1rem;">Add regular users or additional admins. Username uniqueness is enforced by the repository.</p>
 
                 <form method="post" action="/admin/users">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="field">
                         <label for="username">Username</label>
                         <input type="text" name="username" id="username" required>
@@ -125,6 +142,7 @@
                 <p class="subtitle" style="margin-bottom: 1rem;">Add HTTP or TCP services with Markdown descriptions and optional links.</p>
 
                 <form method="post" action="/admin/services">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="field">
                         <label for="service-name">Name</label>
                         <input type="text" name="name" id="service-name" required>
@@ -187,6 +205,7 @@
                                 <td class="muted" style="word-break: break-word;">{{ service.address }}</td>
                                 <td>
                                     <form method="post" action="/admin/services/{{ service.id }}/delete" style="margin:0;">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                         <button type="submit" class="btn btn-danger">Delete</button>
                                     </form>
                                 </td>
@@ -271,7 +290,75 @@
             </article>
         </section>
     </div>
+
+    <div id="tab-mcp" class="tab-panel" role="tabpanel" aria-labelledby="tab-mcp-button">
+        <section class="grid two-col">
+            <article class="panel">
+                <p class="eyebrow">MCP server</p>
+                <h2 class="section-title" style="margin: 0.25rem 0 0.5rem;">Create API key</h2>
+                <p class="subtitle" style="margin-bottom: 1rem;">Keys authenticate MCP clients on <code>/mcp</code> via <code>Authorization: Bearer &lt;key&gt;</code>. A key is shown only once, right after creation or rotation; only a hash is stored.</p>
+
+                <form id="mcp-key-form">
+                    <div class="field">
+                        <label for="mcp-key-name">Name</label>
+                        <input type="text" id="mcp-key-name" maxlength="64" placeholder="e.g. claude-desktop" required>
+                    </div>
+                    <div id="mcp-key-error" class="error" style="display:none; margin-bottom: 0.75rem;"></div>
+                    <button type="submit" class="btn btn-primary">Create key</button>
+                </form>
+            </article>
+
+            <article class="panel">
+                <h2 class="section-title" style="margin-bottom: 1rem;">API keys</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Key</th>
+                                <th>Created</th>
+                                <th>Last rotated</th>
+                                <th>Last used</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for key in mcp_keys %}
+                            <tr>
+                                <td>{{ key.name }}<div class="muted" style="font-size: 0.8rem;">by {{ key.created_by }}</div></td>
+                                <td class="muted"><code>{{ key.key_hint }}</code></td>
+                                <td class="muted">{{ key.created_at }}</td>
+                                <td class="muted">{{ key.rotated_at or '—' }}</td>
+                                <td class="muted">{{ key.last_used_at or 'never' }}</td>
+                                <td>
+                                    <div style="display:flex; gap: 0.5rem;">
+                                        <button type="button" class="btn btn-secondary" data-mcp-rotate="{{ key.id }}" data-mcp-name="{{ key.name }}">Rotate</button>
+                                        <button type="button" class="btn btn-danger" data-mcp-delete="{{ key.id }}" data-mcp-name="{{ key.name }}">Delete</button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6" class="muted">No API keys yet. MCP requests are rejected until one is created.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </section>
+    </div>
 </section>
+
+<dialog id="mcp-key-dialog" aria-labelledby="mcp-key-dialog-title">
+    <h2 id="mcp-key-dialog-title" class="section-title" style="margin-bottom: 0.5rem;">API key for <span id="mcp-key-dialog-name"></span></h2>
+    <p class="subtitle" style="margin-bottom: 1rem;"><strong>Copy it now.</strong> This key will not be shown again; if you lose it, rotate the key to get a new one.</p>
+    <div class="field">
+        <input type="text" id="mcp-key-value" readonly autocomplete="off" spellcheck="false" style="font-family: monospace; width: 100%;">
+    </div>
+    <div style="display:flex; gap: 0.5rem; justify-content: flex-end;">
+        <button type="button" class="btn btn-secondary" id="mcp-key-copy-btn">Copy</button>
+        <button type="button" class="btn btn-primary" id="mcp-key-close-btn">I have saved it</button>
+    </div>
+</dialog>
 
 <script>
 function setActiveTab(tabName) {
@@ -576,8 +663,98 @@ document.getElementById('copy-docker-ps-btn')?.addEventListener('click', copyDoc
 document.getElementById('ai-preview-btn')?.addEventListener('click', handleAiPreview);
 document.getElementById('ai-add-selected-btn')?.addEventListener('click', handleAiAddSelected);
 
+const MCP_KEYS_URL = '/api/admin/mcp-keys';
+const mcpDialog = document.getElementById('mcp-key-dialog');
+const mcpKeyValue = document.getElementById('mcp-key-value');
+
+function showMcpKeyError(message) {
+    const box = document.getElementById('mcp-key-error');
+    box.textContent = message;
+    box.style.display = message ? 'block' : 'none';
+}
+
+async function mcpKeyRequest(url, method, body) {
+    const response = await fetch(url, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(data.detail || `Request failed (${response.status})`);
+    }
+    return data;
+}
+
+function showMcpKeyDialog(name, apiKey) {
+    document.getElementById('mcp-key-dialog-name').textContent = name;
+    mcpKeyValue.value = apiKey;
+    mcpDialog.showModal();
+    mcpKeyValue.select();
+}
+
+function closeMcpKeyDialog() {
+    // Wipe the secret from the DOM, then reload to refresh the key list
+    mcpKeyValue.value = '';
+    mcpDialog.close();
+    window.location.href = '/admin?tab=mcp';
+}
+
+document.getElementById('mcp-key-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    showMcpKeyError('');
+    try {
+        const name = document.getElementById('mcp-key-name').value;
+        const data = await mcpKeyRequest(MCP_KEYS_URL, 'POST', { name });
+        showMcpKeyDialog(data.key.name, data.api_key);
+    } catch (error) {
+        showMcpKeyError(error.message);
+    }
+});
+
+document.querySelectorAll('[data-mcp-rotate]').forEach((button) => {
+    button.addEventListener('click', async () => {
+        const name = button.dataset.mcpName;
+        if (!confirm(`Rotate key "${name}"? The current key will stop working immediately.`)) { return; }
+        try {
+            const data = await mcpKeyRequest(`${MCP_KEYS_URL}/${encodeURIComponent(button.dataset.mcpRotate)}/rotate`, 'POST');
+            showMcpKeyDialog(data.key.name, data.api_key);
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+});
+
+document.querySelectorAll('[data-mcp-delete]').forEach((button) => {
+    button.addEventListener('click', async () => {
+        const name = button.dataset.mcpName;
+        if (!confirm(`Delete key "${name}"? Clients using it will lose access.`)) { return; }
+        try {
+            await mcpKeyRequest(`${MCP_KEYS_URL}/${encodeURIComponent(button.dataset.mcpDelete)}`, 'DELETE');
+            window.location.href = '/admin?tab=mcp';
+        } catch (error) {
+            alert(error.message);
+        }
+    });
+});
+
+document.getElementById('mcp-key-copy-btn')?.addEventListener('click', async () => {
+    try {
+        await navigator.clipboard.writeText(mcpKeyValue.value);
+    } catch (error) {
+        mcpKeyValue.select();
+        document.execCommand('copy');
+    }
+});
+document.getElementById('mcp-key-close-btn')?.addEventListener('click', closeMcpKeyDialog);
+// Escape closes the dialog too; make sure the secret is wiped and the list refreshed
+mcpDialog?.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeMcpKeyDialog();
+});
+
 const requestedTab = new URLSearchParams(window.location.search).get('tab') || 'users';
-const validTabs = new Set(['users', 'services', 'export']);
+const validTabs = new Set(['users', 'services', 'export', 'mcp']);
 setActiveTab(validTabs.has(requestedTab) ? requestedTab : 'users');
 </script>
 {% endblock %}

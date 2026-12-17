@@ -1,6 +1,3 @@
-import hmac
-import logging
-import os
 from typing import Literal
 
 from fastmcp import FastMCP
@@ -9,24 +6,19 @@ from fastmcp.server.auth import AccessToken, TokenVerifier
 from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
-from state import get_services_repository
-
-logger = logging.getLogger("servers_dashboard.mcp")
+from state import get_mcp_keys_repository, get_services_repository
 
 MCP_PATH = "/mcp"
 
 
 class ApiKeyVerifier(TokenVerifier):
-    """Accepts a single static API key sent as `Authorization: Bearer <key>`."""
-
-    def __init__(self, api_key: str):
-        super().__init__()
-        self._api_key = api_key.encode()
+    """Accepts API keys managed from the admin console, sent as `Authorization: Bearer <key>`."""
 
     async def verify_token(self, token: str) -> AccessToken | None:
-        if not hmac.compare_digest(token.encode(), self._api_key):
+        key = await get_mcp_keys_repository().verify_key(token)
+        if key is None:
             return None
-        return AccessToken(token=token, client_id="mcp-api-key", scopes=[])
+        return AccessToken(token=token, client_id=f"mcp-key:{key['id']}", scopes=[])
 
 
 class NewService(BaseModel):
@@ -53,11 +45,7 @@ def _clean_tags(tags: list[str]) -> list[str]:
 
 
 def build_mcp() -> FastMCP:
-    api_key = os.getenv("MCP_API_KEY", "").strip()
-    if not api_key:
-        raise ValueError("MCP_API_KEY environment variable must be set")
-
-    mcp = FastMCP("Servers Dashboard", auth=ApiKeyVerifier(api_key))
+    mcp = FastMCP("Servers Dashboard", auth=ApiKeyVerifier())
 
     @mcp.tool
     async def list_services(tag: str | None = None) -> list[dict]:
@@ -140,10 +128,5 @@ def build_mcp() -> FastMCP:
 
 
 def build_mcp_app():
-    """Return the ASGI app serving MCP at /mcp, or None when MCP_API_KEY is not configured."""
-    try:
-        mcp = build_mcp()
-    except ValueError as exc:
-        logger.warning("MCP server disabled: %s", exc)
-        return None
-    return mcp.http_app(path=MCP_PATH)
+    """Return the ASGI app serving MCP at /mcp; access requires a key created in the admin console."""
+    return build_mcp().http_app(path=MCP_PATH)

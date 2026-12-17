@@ -9,7 +9,8 @@ from state import get_users_repository
 SESSION_USER_ID_KEY = "user_id"
 SESSION_ROLE_KEY = "role"
 PASSWORD_ALGORITHM = "pbkdf2_sha256"
-PASSWORD_ITERATIONS = 120_000
+PASSWORD_ITERATIONS = 600_000
+DUMMY_PASSWORD_HASH = None
 
 
 def hash_password(password):
@@ -39,6 +40,21 @@ def verify_password(plain_password, password_hash):
         return hmac.compare_digest(calculated_digest, digest_hex)
     except Exception:
         return False
+
+
+def needs_rehash(password_hash):
+    try:
+        algorithm, iterations_text, _, _ = password_hash.split("$", 3)
+        return algorithm != PASSWORD_ALGORITHM or int(iterations_text) < PASSWORD_ITERATIONS
+    except Exception:
+        return True
+
+
+def get_dummy_password_hash():
+    global DUMMY_PASSWORD_HASH
+    if DUMMY_PASSWORD_HASH is None:
+        DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
+    return DUMMY_PASSWORD_HASH
 
 
 async def get_current_user(request: Request):

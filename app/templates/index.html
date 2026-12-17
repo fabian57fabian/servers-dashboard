@@ -19,6 +19,7 @@
         <a href="/admin" class="btn btn-secondary">Admin Console</a>
         {% endif %}
         <form method="post" action="/logout" style="margin:0; display:flex;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn-secondary">Logout</button>
         </form>
     </div>

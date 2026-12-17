@@ -1,22 +1,27 @@
 import asyncio
-from fastapi import APIRouter, Body, Depends, Form, Request
+from fastapi import APIRouter, Body, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 from fastapi.responses import JSONResponse
-from fastapi.templating import Jinja2Templates
 
 from ai.services_ai import AIServicesPreviewRequest, AIServicesPreviewResponse, preview_ai_services
 from dependencies.auth import hash_password, require_admin_user
-from state import get_services_repository, get_users_repository
+from state import get_mcp_keys_repository, get_services_repository, get_users_repository
+from templating import templates
 
 admin_router = APIRouter(tags=["admin"])
-templates = Jinja2Templates(directory="templates")
+
+
+class McpKeyCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
 
 
 async def render_admin_console(request: Request, current_user, error: str | None = None, status_code: int = 200):
-    users, services = await asyncio.gather(
+    users, services, mcp_keys = await asyncio.gather(
         get_users_repository().list_users(),
         get_services_repository().load_services(),
+        get_mcp_keys_repository().list_keys(),
     )
     return templates.TemplateResponse(
         "admin_console.html",
@@ -25,6 +30,7 @@ async def render_admin_console(request: Request, current_user, error: str | None
             "current_user": current_user,
             "users": users,
             "services": services,
+            "mcp_keys": mcp_keys,
             "error": error,
         },
         status_code=status_code,
@@ -53,7 +59,8 @@ async def create_user(
         )
 
     try:
-        await get_users_repository().create_user(username, hash_password(password), role=role)
+        password_hash = await asyncio.to_thread(hash_password, password)
+        await get_users_repository().create_user(username, password_hash, role=role)
     except ValueError as exc:
         return await render_admin_console(request, current_user, error=str(exc), status_code=400)
 
@@ -164,3 +171,34 @@ async def preview_ai_services_route(
 ):
     existing_services = await get_services_repository().load_services()
     return await preview_ai_services(existing_services, payload.docker_ps_text, payload.server_target)
+
+
+@admin_router.get("/api/admin/mcp-keys", response_class=JSONResponse)
+async def list_mcp_keys(current_user=Depends(require_admin_user)):
+    return {"keys": await get_mcp_keys_repository().list_keys()}
+
+
+@admin_router.post("/api/admin/mcp-keys", response_class=JSONResponse, status_code=201)
+async def create_mcp_key(payload: McpKeyCreate, current_user=Depends(require_admin_user)):
+    try:
+        key, api_key = await get_mcp_keys_repository().create_key(payload.name, current_user["username"])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    # The plaintext key is returned only here and is never retrievable again
+    return {"key": key, "api_key": api_key}
+
+
+@admin_router.post("/api/admin/mcp-keys/{key_id}/rotate", response_class=JSONResponse)
+async def rotate_mcp_key(key_id: str, current_user=Depends(require_admin_user)):
+    rotated = await get_mcp_keys_repository().rotate_key(key_id)
+    if rotated is None:
+        raise HTTPException(status_code=404, detail="MCP key not found")
+    key, api_key = rotated
+    return {"key": key, "api_key": api_key}
+
+
+@admin_router.delete("/api/admin/mcp-keys/{key_id}", response_class=JSONResponse)
+async def delete_mcp_key(key_id: str, current_user=Depends(require_admin_user)):
+    if not await get_mcp_keys_repository().delete_key(key_id):
+        raise HTTPException(status_code=404, detail="MCP key not found")
+    return {"deleted": True}

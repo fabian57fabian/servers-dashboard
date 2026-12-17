@@ -9,9 +9,9 @@ from pymongo.errors import DuplicateKeyError
 
 from dependencies.auth import require_admin_user, require_authenticated_user
 from state import get_services_repository
+from templating import templates
 
 services_router = APIRouter(tags=["services"])
-templates = Jinja2Templates(directory="templates")
 
 
 @services_router.get("/", response_class=HTMLResponse)

@@ -92,6 +92,9 @@ class UsersRepository:
         await self.collection.insert_one(doc)
         return self._clean_user(doc)
 
+    async def update_password_hash(self, user_id, password_hash):
+        await self.collection.update_one({"id": user_id}, {"$set": {"password_hash": password_hash}})
+
     async def seed_initial_admin(self, username, password_hash, role="admin"):
         if await self.collection.count_documents({}) > 0:
             return None
