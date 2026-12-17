@@ -134,9 +134,10 @@ Use this for services that listen on a specific port (e.g., PostgreSQL, Redis). 
 
 ### Environment Variables
 
-- `SECRET_KEY` - **required**, at least 32 characters. Signs the session cookie and keys the hash of MCP API keys. The app refuses to start without it. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing it logs every user out **and invalidates all MCP API keys** (rotate them afterwards). `SESSION_SECRET_KEY` is still read as a deprecated fallback.
+- `SECRET_KEY` - **required**, at least 32 characters. Signs the session cookie (which only carries an opaque session id and the CSRF token). The app refuses to start without it. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Changing it logs every user out; it does **not** affect MCP API keys. `SESSION_SECRET_KEY` is still read as a deprecated fallback.
 - `COOKIE_SECURE` - set to `true` when served over HTTPS (Secure session cookie and HSTS). Default `false`.
-- `SESSION_MAX_AGE` - session lifetime in seconds. Default `43200` (12 hours).
+- `SESSION_MAX_AGE` - absolute session lifetime in seconds. Default `43200` (12 hours).
+- `SESSION_IDLE_TIMEOUT` - seconds of inactivity after which a session expires. Default `7200` (2 hours).
 - `INITIAL_ADMIN_USERNAME` - username for the first admin account.
 - `INITIAL_ADMIN_PASSWORD` - password for the first admin account. Required when no user exists yet; at least 8 characters and not a well-known default (e.g. `admin123`).
 - `INITIAL_ADMIN_ROLE` - role used for bootstrap, defaults to `admin`.
@@ -145,14 +146,15 @@ Use this for services that listen on a specific port (e.g., PostgreSQL, Redis). 
 
 - All state-changing browser requests (forms and `fetch`) carry a per-session CSRF token; the MCP endpoint uses Bearer auth instead.
 - Responses include security headers (CSP, `X-Frame-Options`, `nosniff`, ...) and admin pages are served with `Cache-Control: no-store`.
-- Login attempts are rate limited (in memory, per process, keyed on client IP and username). Behind a reverse proxy, make sure the proxy forwards the real client address to uvicorn (e.g. `--proxy-headers`).
-- Passwords are hashed with PBKDF2-SHA256 (600k iterations); older hashes are upgraded transparently at login.
+- Sessions are stored server-side (`sessions` collection, TTL-indexed): the signed cookie only holds a random session id and the CSRF token. Logout deletes the session, so a copied cookie stops working immediately; sessions also expire after `SESSION_IDLE_TIMEOUT` of inactivity or `SESSION_MAX_AGE` in total. The user's role is read from the database on every request, and a new session and CSRF token are issued at each login. `SessionsRepository.delete_user_sessions` revokes all the sessions of a user (not exposed in the UI yet, since there is no password-change or user-deletion flow).
+- Failed logins are rate limited per username (5 failures in 15 minutes, then HTTP 429), with the counters stored in MongoDB (`login_attempts`, TTL-indexed), so the limit is shared across workers and survives restarts. It is not keyed on the client IP, so it works behind Docker/reverse proxies; the trade-off is that someone can temporarily lock out a known username by failing on purpose. A successful login resets the counter.
+- Passwords are hashed with argon2id (`argon2-cffi` defaults). Legacy `pbkdf2_sha256` hashes are still accepted and are upgraded transparently at login, as are argon2 hashes with outdated parameters.
 
 ### MCP Server
 
 A [FastMCP](https://gofastmcp.com) server is exposed over streamable HTTP at `/mcp`. Every request must send `Authorization: Bearer <key>`; without any key it rejects all requests.
 
-API keys are managed by admins in **Admin → MCP**: create, rotate (the old key stops working immediately) and delete. A key is displayed in a pop-up **only once**, when created or rotated. Only a keyed hash (HMAC-SHA256 with a key derived from `SECRET_KEY`) is stored in the `mcp_api_keys` collection, so it can't be shown again.
+API keys are managed by admins in **Admin → MCP**: create, rotate (the old key stops working immediately) and delete. A key is displayed in a pop-up **only once**, when created or rotated. Only a SHA-256 hash of the key's secret (256 random bits, independent from `SECRET_KEY`) is stored in the `mcp_api_keys` collection, so it can't be shown again.
 
 Tools:
 - `list_services(tag?)` - returns all services, optionally filtered by tag.

@@ -2,51 +2,58 @@ import hashlib
 import hmac
 import secrets
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, HTTPException, Request
 
-from state import get_users_repository
+from state import get_sessions_repository, get_users_repository
 
-SESSION_USER_ID_KEY = "user_id"
-SESSION_ROLE_KEY = "role"
-PASSWORD_ALGORITHM = "pbkdf2_sha256"
-PASSWORD_ITERATIONS = 600_000
+SESSION_ID_KEY = "sid"
+LEGACY_PASSWORD_ALGORITHM = "pbkdf2_sha256"
+ARGON2_PREFIX = "$argon2id$"
 DUMMY_PASSWORD_HASH = None
+
+# argon2id with the library's current recommended parameters
+password_hasher = PasswordHasher()
 
 
 def hash_password(password):
-    salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt,
-        PASSWORD_ITERATIONS,
-    )
-    return f"{PASSWORD_ALGORITHM}${PASSWORD_ITERATIONS}${salt.hex()}${digest.hex()}"
+    return password_hasher.hash(password)
 
 
-def verify_password(plain_password, password_hash):
+def _verify_legacy_pbkdf2(plain_password, password_hash):
     try:
         algorithm, iterations_text, salt_hex, digest_hex = password_hash.split("$", 3)
-        if algorithm != PASSWORD_ALGORITHM:
+        if algorithm != LEGACY_PASSWORD_ALGORITHM:
             return False
 
-        iterations = int(iterations_text)
         calculated_digest = hashlib.pbkdf2_hmac(
             "sha256",
             plain_password.encode("utf-8"),
             bytes.fromhex(salt_hex),
-            iterations,
+            int(iterations_text),
         ).hex()
         return hmac.compare_digest(calculated_digest, digest_hex)
     except Exception:
         return False
 
 
+def verify_password(plain_password, password_hash):
+    if password_hash.startswith(ARGON2_PREFIX):
+        try:
+            return password_hasher.verify(password_hash, plain_password)
+        except (VerificationError, InvalidHashError):
+            return False
+    # Legacy hashes are still accepted and upgraded to argon2id at the next login
+    return _verify_legacy_pbkdf2(plain_password, password_hash)
+
+
 def needs_rehash(password_hash):
+    if not password_hash.startswith(ARGON2_PREFIX):
+        return True
     try:
-        algorithm, iterations_text, _, _ = password_hash.split("$", 3)
-        return algorithm != PASSWORD_ALGORITHM or int(iterations_text) < PASSWORD_ITERATIONS
-    except Exception:
+        return password_hasher.check_needs_rehash(password_hash)
+    except InvalidHashError:
         return True
 
 
@@ -58,12 +65,19 @@ def get_dummy_password_hash():
 
 
 async def get_current_user(request: Request):
-    user_id = request.session.get(SESSION_USER_ID_KEY)
-    if not user_id:
+    """Validates the cookie's sid against the server-side session store; the role is read from the DB."""
+    sid = request.session.get(SESSION_ID_KEY)
+    if not sid:
         return None
 
-    users_repository = get_users_repository()
-    return await users_repository.get_user_by_id(user_id)
+    sessions_repository = get_sessions_repository()
+    user_id = await sessions_repository.get_user_id(sid)
+    user = await get_users_repository().get_user_by_id(user_id) if user_id else None
+    if user is None:
+        if user_id:
+            await sessions_repository.delete_session(sid)
+        request.session.pop(SESSION_ID_KEY, None)
+    return user
 
 
 async def require_authenticated_user(request: Request):

@@ -14,14 +14,22 @@ from config import load_settings, validate_bootstrap_password
 from dependencies.auth import hash_password
 from dependencies.csrf import CSRF_FAILED_DETAIL, verify_csrf
 from mcp_server import build_mcp_app
+from repositories.login_attempts_repository import LoginAttemptsRepository
 from repositories.mcp_keys_repository import McpKeysRepository
 from repositories.services_repository import ServicesRepository
+from repositories.sessions_repository import SessionsRepository
 from repositories.users_repository import UsersRepository
 from routers.admin import admin_router
 from routers.auth import auth_router
 from routers.services import services_router
 from security_headers import SecurityHeadersMiddleware
-from state import set_mcp_keys_repository, set_services_repository, set_users_repository
+from state import (
+    set_login_attempts_repository,
+    set_mcp_keys_repository,
+    set_services_repository,
+    set_sessions_repository,
+    set_users_repository,
+)
 
 load_dotenv()  # Load environment variables from .env file
 
@@ -52,6 +60,8 @@ INITIAL_ADMIN_ROLE = os.getenv("INITIAL_ADMIN_ROLE", "admin")
 repository: ServicesRepository | None = None
 users_repository: UsersRepository | None = None
 mcp_keys_repository: McpKeysRepository | None = None
+sessions_repository: SessionsRepository | None = None
+login_attempts_repository: LoginAttemptsRepository | None = None
 
 app.add_middleware(
     SessionMiddleware,
@@ -98,16 +108,24 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
     return await default_http_exception_handler(request, exc)
 
 async def startup_event():
-    global repository, users_repository, mcp_keys_repository
+    global repository, users_repository, mcp_keys_repository, sessions_repository, login_attempts_repository
     repository = ServicesRepository(MONGODB_URI, MONGODB_DB)
     users_repository = UsersRepository(MONGODB_URI, MONGODB_DB)
-    mcp_keys_repository = McpKeysRepository(MONGODB_URI, MONGODB_DB, settings.secret_key)
+    mcp_keys_repository = McpKeysRepository(MONGODB_URI, MONGODB_DB)
+    sessions_repository = SessionsRepository(
+        MONGODB_URI, MONGODB_DB, settings.session_max_age, settings.session_idle_timeout
+    )
+    login_attempts_repository = LoginAttemptsRepository(MONGODB_URI, MONGODB_DB)
     await repository.initialize()
     await users_repository.initialize()
     await mcp_keys_repository.initialize()
+    await sessions_repository.initialize()
+    await login_attempts_repository.initialize()
     set_services_repository(repository)
     set_users_repository(users_repository)
     set_mcp_keys_repository(mcp_keys_repository)
+    set_sessions_repository(sessions_repository)
+    set_login_attempts_repository(login_attempts_repository)
 
     if await users_repository.collection.count_documents({}) == 0:
         initial_password = validate_bootstrap_password(INITIAL_ADMIN_PASSWORD)
@@ -124,3 +142,7 @@ async def shutdown_event():
         users_repository.close()
     if mcp_keys_repository is not None:
         mcp_keys_repository.close()
+    if sessions_repository is not None:
+        sessions_repository.close()
+    if login_attempts_repository is not None:
+        login_attempts_repository.close()

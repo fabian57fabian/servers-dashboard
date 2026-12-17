@@ -18,6 +18,12 @@ def get_csrf_token(request: Request) -> str:
     return token
 
 
+def rotate_csrf_token(request: Request) -> str:
+    token = secrets.token_urlsafe(32)
+    request.session[CSRF_SESSION_KEY] = token
+    return token
+
+
 def csrf_context(request: Request) -> dict:
     return {"csrf_token": get_csrf_token(request)}
 

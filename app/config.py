@@ -1,5 +1,3 @@
-import hashlib
-import hmac
 import logging
 import os
 from dataclasses import dataclass
@@ -20,6 +18,7 @@ class Settings:
     secret_key: str
     cookie_secure: bool
     session_max_age: int
+    session_idle_timeout: int
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -60,12 +59,8 @@ def load_settings() -> Settings:
         secret_key=secret_key,
         cookie_secure=_env_bool("COOKIE_SECURE", False),
         session_max_age=_env_int("SESSION_MAX_AGE", 60 * 60 * 12),
+        session_idle_timeout=_env_int("SESSION_IDLE_TIMEOUT", 60 * 60 * 2),
     )
-
-
-def derive_key(secret_key: str, purpose: str) -> bytes:
-    """Derive an independent sub-key so SECRET_KEY is never used directly for different purposes."""
-    return hmac.new(secret_key.encode(), f"servers-dashboard:{purpose}".encode(), hashlib.sha256).digest()
 
 
 def validate_bootstrap_password(password: str | None) -> str:

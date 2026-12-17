@@ -8,8 +8,6 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
-from config import derive_key
-
 KEY_PREFIX = "mcp_"
 MAX_NAME_LENGTH = 64
 MAX_KEY_LENGTH = 256
@@ -21,16 +19,16 @@ def _now():
 
 
 class McpKeysRepository:
-    """Stores MCP API keys as keyed hashes only: the plaintext is returned once, on create/rotate.
+    """Stores MCP API keys as SHA-256 hashes only: the plaintext is returned once, on create/rotate.
 
-    Key format: `mcp_<id>.<secret>`; `<id>` is public and used for lookup.
+    Key format: `mcp_<id>.<secret>`; `<id>` is public and used for lookup. The secret is 256 random
+    bits, so a plain fast hash is enough (no salt/stretching needed) and it doesn't depend on SECRET_KEY.
     """
 
-    def __init__(self, mongo_uri, mongo_db, secret_key):
+    def __init__(self, mongo_uri, mongo_db):
         if mongo_uri is None or mongo_db is None:
             raise ValueError("MONGODB_URI and MONGODB_DB environment variables must be set")
 
-        self._hash_key = derive_key(secret_key, "mcp-api-key")
         self.client = AsyncIOMotorClient(mongo_uri)
         self.database = self.client[mongo_db]
         self.collection_name = "mcp_api_keys"
@@ -48,8 +46,9 @@ class McpKeysRepository:
             "last_used_at": doc.get("last_used_at", ""),
         }
 
-    def _hash_secret(self, secret):
-        return hmac.new(self._hash_key, secret.encode(), hashlib.sha256).hexdigest()
+    @staticmethod
+    def _hash_secret(secret):
+        return hashlib.sha256(secret.encode()).hexdigest()
 
     @staticmethod
     def _split_key(raw_key):
